@@ -39,17 +39,30 @@ jobs:
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
           echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
           sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+
+          # Clone SUSFS 4.19 and KernelSU-Next manual hook patches
           git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
+          git clone --depth=1 "https://${GH}/KernelSU-Next/kernel_patches.git" ../ksu_patches || \
+          git clone --depth=1 "https://${GH}/WildKernels/kernel_patches.git" ../ksu_patches
+
+          # Apply KernelSU manual hooks for 4.19 if patch exists
+          find ../ksu_patches -name "4.19.patch" -o -name "manual*hook.patch" | head -n 1 | xargs -r -I {} patch -p1 --fuzz=3 < {} || true
+
+          # Apply SUSFS 4.19 files & patch
           cp ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19.patch .
           cp -r ../susfs4ksu/kernel_patches/fs/* fs/
           cp -r ../susfs4ksu/kernel_patches/include/linux/* include/linux/
           patch -p1 --fuzz=3 < 50_add_susfs_in_kernel-4.19.patch || true
+
+          # Show any failed patch rejects so we can verify
+          find . -name "*.rej" -exec echo "=== REJECT: {} ===" \; -exec cat {} \;
           
       - name: Enable KernelSU & SUSFS Configs
         working-directory: kernel
         run: |
           DEFCONFIG="arch/arm64/configs/vendor/merlin.config"
           echo "CONFIG_KSU=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_MANUAL_HOOK=y" >> $DEFCONFIG
           echo "CONFIG_KSU_SUSFS=y" >> $DEFCONFIG
           echo "CONFIG_KSU_SUSFS_SUS_PATH=y" >> $DEFCONFIG
           echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> $DEFCONFIG
@@ -71,6 +84,7 @@ jobs:
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 vendor/mt6768_defconfig
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/vendor/merlin.config
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 olddefconfig
+          grep -E "CONFIG_KSU|CONFIG_KPROBES" out/.config || true
           make -j$(nproc --all) O=out ARCH=arm64 \
             CC=clang \
             CLANG_TRIPLE=aarch64-linux-gnu- \
