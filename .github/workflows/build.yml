@@ -48,29 +48,44 @@ jobs:
       - name: Enable KernelSU & SUSFS Configs
         working-directory: kernel
         run: |
-          DEFCONFIG="arch/arm64/configs/merlin_defconfig"
-          echo "CONFIG_COMPAT_VDSO=n" >> $DEFCONFIG
-          echo "CONFIG_KSU=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_SUS_PATH=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_TRY_UMOUNT=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> $DEFCONFIG
-          echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> $DEFCONFIG
+          echo "=== Available configs ==="
+          find arch/arm64/configs -maxdepth 3
+          if [ -f arch/arm64/configs/mt6768_defconfig ]; then
+            BASE_DEFCONFIG="mt6768_defconfig"
+          else
+            BASE_DEFCONFIG="merlin_defconfig"           
+          fi
+          echo "Using base: $BASE_DEFCONFIG"
+          echo "CONFIG_COMPAT=y" >> arch/arm64/configs/$BASE_DEFCONFIG
+          echo "CONFIG_TASKS_RCU=y" >> arch/arm64/configs/$BASE_DEFCONFIG
+          echo "CONFIG_KSU=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_SUS_PATH=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_TRY_UMOUNT=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> arch/arm64/configs/$DEFCONFIG
 
       - name: Compile Kernel
         working-directory: kernel
         run: |
           export PATH="$GITHUB_WORKSPACE/clang/bin:$PATH"
-          make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 merlin_defconfig
-          ./scripts/config --file out/.config -d COMPAT_VDSO -d LTO_CLANG -d SHADOW_CALL_STACK
+          if [ -f arch/arm64/configs/mt6768_defconfig ]; then
+            make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 mt6768_defconfig
+            if [ -f arch/arm64/configs/merlin.config ]; then
+              ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/merlin.config
+            fi
+          else
+            make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 merlin_defconfig
+          fi
+          ./scripts/config --file out/.config -d COMPAT_VDSO -d LTO_CLANG -d SHADOW_CALL_STACK -e COMPAT -e TASKS_RCU
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 olddefconfig
           make -j$(nproc --all) O=out ARCH=arm64 \
             CC=clang \
