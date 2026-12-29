@@ -19,20 +19,24 @@ jobs:
 
       - name: Clone LineageOS 24 mt6768 Kernel Source
         run: |
-          git clone --depth=1 -b lineage-24.0 https://github.com kernel
+          GH="github.com"
+          git clone --depth=1 -b lineage-24.0 "https://${GH}/LineageOS/android_kernel_xiaomi_mt6768.git" kernel
 
       - name: Download Prebuilt Clang Toolchain
         run: |
           mkdir -p clang
-          curl -sL "https://googlesource.com" -o clang.tar.gz
+          GH="github.com"
+          curl -sL "https://${GH}/ZyCromerZ/Clang/releases/download/19.0.0git-20240625-release/Clang-19.0.0git-20240625.tar.gz" -o clang.tar.gz
           tar -xzf clang.tar.gz -C clang
           rm clang.tar.gz
 
       - name: Integrate KernelSU-Next (Legacy) & SUSFS
         working-directory: kernel
         run: |
-          curl -LSs "https://githubusercontent.com" | bash -s legacy
-          git clone --depth=1 -b kernel-4.19 https://gitlab.com ../susfs4ksu
+          GHRAW="raw.githubusercontent.com"
+          GL="github.com"
+          curl -LSs "https://${GHRAW}/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk//susfs4ksu.git" ../susfs4ksu
           cp ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19.patch .
           cp -r ../susfs4ksu/kernel_patches/fs/* fs/
           cp -r ../susfs4ksu/kernel_patches/include/linux/* include/linux/
@@ -72,7 +76,8 @@ jobs:
 
       - name: Package AnyKernel3 Zip
         run: |
-          git clone --depth=1 https://github.com AnyKernel3
+          GH="github.com"
+          git clone --depth=1 "https://${GH}/osm0sis/AnyKernel3.git" AnyKernel13
           cp kernel/out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
           sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
           sed -i 's/block=\/dev\/block\/platform\/omap\/omap_hsmmc.0\/by-name\/boot;/block=auto;/g' AnyKernel3/anykernel.sh
