@@ -35,8 +35,7 @@ jobs:
         run: |
           GH="github.com"
           GL="gitlab.com"
-          git clone --depth=1 -b legacy-susfs-v2 "https://${GH}/sidex15/KernelSU-Next.git" ../KernelSU-Next || \
-          git clone --depth=1 -b legacy-susfs "https://${GH}/sidex15/KernelSU-Next.git" ../KernelSU-Next
+          git clone --depth=1 -b v3.1.0-legacy-susfs "https://${GH}/KernelSU-Next/KernelSU-Next.git" ../KernelSU-Next
           git clone --depth=1 -b kernel-4.14 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
 
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
@@ -46,20 +45,59 @@ jobs:
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
 
-          patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch || true
+          patch -p1 --fuzz=0 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch || true
+          find . -name "*.rej" -delete
 
           python3 - << 'PYEOF'
-          def show_lines(path, start, end):
-              print(f"=== {path} ({start}-{end}) ===")
-              with open(path) as f:
-                  lines = f.readlines()
-              print("".join(f"{i+1}: {lines[i]}" for i in range(start-1, min(end, len(lines)))))
+          def patch_file(path, replacements):
+              with open(path, 'r') as f:
+                  content = f.read()
+              for idx, (old, new) in enumerate(replacements, 1):
+                  if old not in content:
+                      raise RuntimeError(f"Failed to match hunk {idx} in {path}")
+                  content = content.replace(old, new, 1)
+              with open(path, 'w') as f:
+                  f.write(content)
+              print(f"Successfully patched {path}")
 
-          show_lines("fs/namei.c", 3275, 3365)
-          show_lines("fs/namespace.c", 1070, 1115)
-          show_lines("kernel/kallsyms.c", 655, 680)
+          patch_file("fs/namei.c", [
+              (
+                  "static inline int may_create(struct inode *dir, struct dentry *child)\n{\n\tstruct user_namespace *s_user_ns;\n\taudit_inode_child(dir, child, AUDIT_TYPE_CHILD_CREATE);",
+                  "static inline int may_create(struct inode *dir, struct dentry *child)\n{\n#ifdef CONFIG_KSU_SUSFS_SUS_PATH\n\tint error;\n#endif\n\tstruct user_namespace *s_user_ns;\n\taudit_inode_child(dir, child, AUDIT_TYPE_CHILD_CREATE);\n#ifdef CONFIG_KSU_SUSFS_SUS_PATH\n\tif (child->d_inode && unlikely(child->d_inode->i_state & INODE_STATE_SUS_PATH) && likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {\n\t\terror = inode_permission(dir, MAY_WRITE | MAY_EXEC);\n\t\tif (error) {\n\t\t\treturn error;\n\t\t}\n\t\treturn -ENOENT;\n\t}\n#endif"
+              ),
+              (
+                  "\tif (!inode)\n\t\treturn -ENOENT;\n\n\tswitch (inode->i_mode & S_IFMT) {",
+                  "\tif (!inode)\n\t\treturn -ENOENT;\n\n#ifdef CONFIG_KSU_SUSFS_SUS_PATH\n\tif (unlikely(inode->i_state & INODE_STATE_SUS_PATH) && likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {\n\t\treturn -ENOENT;\n\t}\n#endif\n\n\tswitch (inode->i_mode & S_IFMT) {"
+              ),
+              (
+                  "static int may_o_create(const struct path *dir, struct dentry *dentry, umode_t mode)\n{\n\tstruct user_namespace *s_user_ns;\n\tint error = security_path_mknod(dir, dentry, mode, 0);",
+                  "static int may_o_create(const struct path *dir, struct dentry *dentry, umode_t mode)\n{\n\tstruct user_namespace *s_user_ns;\n#ifdef CONFIG_KSU_SUSFS_SUS_PATH\n\tint error;\n\n\tif (dentry->d_inode && unlikely(dentry->d_inode->i_state & INODE_STATE_SUS_PATH) && likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {\n\t\terror = inode_permission(dir->dentry->d_inode, MAY_WRITE | MAY_EXEC);\n\t\tif (error) {\n\t\t\treturn error;\n\t\t}\n\t\treturn -ENOENT;\n\t}\n\terror = security_path_mknod(dir, dentry, mode, 0);\n#else\n\tint error = security_path_mknod(dir, dentry, mode, 0);\n#endif"
+              ),
+              (
+                  "struct file *do_filp_open(int dfd, struct filename *pathname,\n\t\tconst struct open_flags *op)\n{\n\tstruct nameidata nd;\n\tint flags = op->lookup_flags;\n\tstruct file *filp;",
+                  "#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT\nextern struct filename* susfs_get_redirected_path(unsigned long ino);\n#endif\n\nstruct file *do_filp_open(int dfd, struct filename *pathname,\n\t\tconst struct open_flags *op)\n{\n\tstruct nameidata nd;\n\tint flags = op->lookup_flags;\n\tstruct file *filp;\n#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT\n\tstruct filename *fake_pathname;\n#endif"
+              ),
+              (
+                  "\tif (unlikely(filp == ERR_PTR(-ESTALE)))\n\t\tfilp = path_openat(&nd, op, flags | LOOKUP_REVAL);\n\trestore_nameidata();\n\treturn filp;",
+                  "\tif (unlikely(filp == ERR_PTR(-ESTALE)))\n\t\tfilp = path_openat(&nd, op, flags | LOOKUP_REVAL);\n#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT\n\tif (!IS_ERR(filp) && unlikely(filp->f_inode->i_state & INODE_STATE_OPEN_REDIRECT) && current_uid().val < 2000) {\n\t\tfake_pathname = susfs_get_redirected_path(filp->f_inode->i_ino);\n\t\tif (!IS_ERR(fake_pathname)) {\n\t\t\trestore_nameidata();\n\t\t\tfilp_close(filp, NULL);\n\t\t\tset_nameidata(&nd, dfd, fake_pathname);\n\t\t\tfilp = path_openat(&nd, op, flags | LOOKUP_RCU);\n\t\t\tif (unlikely(filp == ERR_PTR(-ECHILD)))\n\t\t\t\tfilp = path_openat(&nd, op, flags);\n\t\t\tif (unlikely(filp == ERR_PTR(-ESTALE)))\n\t\t\t\tfilp = path_openat(&nd, op, flags | LOOKUP_REVAL);\n\t\t\trestore_nameidata();\n\t\t\tputname(fake_pathname);\n\t\t\treturn filp;\n\t\t}\n\t}\n#endif\n\trestore_nameidata();\n\treturn filp;"
+              )
+          ])
+
+          patch_file("fs/namespace.c", [
+              (
+                  "\tstruct super_block *sb = old->mnt.mnt_sb;\n\tstruct mount *mnt;\n\tint err;\n\n\tmnt = alloc_vfsmnt(old->mnt_devname);",
+                  "\tstruct super_block *sb = old->mnt.mnt_sb;\n\tstruct mount *mnt;\n\tint err;\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tbool is_current_ksu_domain = susfs_is_current_ksu_domain();\n\tbool is_current_zygote_domain = susfs_is_current_zygote_domain();\n\tif (unlikely(is_current_ksu_domain)) {\n\t\tif (!(flag & CL_COPY_MNT_NS)) {\n\t\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\t\tgoto bypass_orig_flow;\n\t\t}\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, old->mnt_id);\n\t\tif (mnt) {\n\t\t\tmnt->mnt.susfs_mnt_id_backup = DEFAULT_SUS_MNT_ID_FOR_KSU_PROC_UNSHARE;\n\t\t}\n\t\tgoto bypass_orig_flow;\n\t}\n\tif (likely(is_current_zygote_domain) && (old->mnt_id >= DEFAULT_SUS_MNT_ID)) {\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\tgoto bypass_orig_flow;\n\t}\n\tif ((flag & CL_COPY_MNT_NS) && (old->mnt_id >= DEFAULT_SUS_MNT_ID)) {\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\tgoto bypass_orig_flow;\n\t}\n\tmnt = alloc_vfsmnt(old->mnt_devname, false, 0);\nbypass_orig_flow:\n#else\n\tmnt = alloc_vfsmnt(old->mnt_devname);\n#endif"
+              )
+          ])
+
+          patch_file("kernel/kallsyms.c", [
+              (
+                  "\t} else\n\t\tseq_printf(m, \"%pK %c %s\\n\", value,\n\t\t\t   iter->type, iter->name);\n\treturn 0;",
+                  "\t} else\n#ifndef CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS\n\t\tseq_printf(m, \"%pK %c %s\\n\", value,\n\t\t\t   iter->type, iter->name);\n#else\n\t{\n\t\tif (strstr(iter->name, \"ksu_\") || !strncmp(iter->name, \"susfs_\", 6) || !strncmp(iter->name, \"ksud\", 4)) {\n\t\t\treturn 0;\n\t\t}\n\t\tseq_printf(m, \"%pK %c %s\\n\", value,\n\t\t\t   iter->type, iter->name);\n\t}\n#endif\n\treturn 0;"
+              )
+          ])
           PYEOF
-                
+                      
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
