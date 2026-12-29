@@ -9,16 +9,13 @@ jobs:
     steps:
       - name: Maximize Build Space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo rm -rf /usr/share/dotnet /opt/ghc
           df -h
 
       - name: Install Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libncurses5-dev lz4 python3 python-is-python3 unzip wget zip cpio kmod openjdk-17-jdk
-
-      - name: Set up Android SDK for Manager APK
-        uses: android-actions/setup-android@v3
 
       - name: Clone LineageOS 24 mt6768 Kernel Source
         run: |
