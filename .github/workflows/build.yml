@@ -35,7 +35,8 @@ jobs:
         run: |
           GH="github.com"
           GL="gitlab.com"
-          git clone --depth=1 -b legacy "https://${GH}/KernelSU-Next/KernelSU-Next.git" ../KernelSU-Next
+          git clone --depth=1 -b legacy-susfs-v2 "https://${GH}/sidex15/KernelSU-Next.git" ../KernelSU-Next || \
+          git clone --depth=1 -b legacy-susfs "https://${GH}/sidex15/KernelSU-Next.git" ../KernelSU-Next
           git clone --depth=1 -b kernel-4.14 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
 
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
@@ -45,11 +46,16 @@ jobs:
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
 
-          cd ../KernelSU-Next
-          patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch || true
-
-          cd ../kernel
-          patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch
+          if ! patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch; then
+            echo "=== REJECTED HUNKS ==="
+            for f in fs/namei.c.rej fs/namespace.c.rej kernel/kallsyms.c.rej; do
+              if [ -f "$f" ]; then
+                echo "--- $f ---"
+                cat "$f"
+              fi
+            done
+            exit 1
+          fi
 
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
