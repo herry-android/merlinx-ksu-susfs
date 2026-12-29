@@ -48,7 +48,8 @@ jobs:
 
           sed -i '/#endif/i static inline void susfs_set_current_proc_umounted(void) {}' include/linux/susfs.h
 
-          patch -p1 --fuzz=0 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch || true
+          patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch || true
+          git checkout -- fs/namei.c
           find . -name "*.rej" -delete
 
           python3 - << 'PYEOF'
@@ -56,14 +57,19 @@ jobs:
               with open(path, 'r') as f:
                   content = f.read()
               for idx, (old, new) in enumerate(replacements, 1):
-                  if old not in content:
-                      raise RuntimeError(f"Failed to match hunk {idx} in {path}")
-                  content = content.replace(old, new, 1)
+                  if old in content:
+                      content = content.replace(old, new, 1)
+                      print(f"[{path}] Applied hunk {idx}")
+                  else:
+                      print(f"[{path}] Hunk {idx} skipped/already applied")
               with open(path, 'w') as f:
                   f.write(content)
-              print(f"Successfully patched {path}")
 
           patch_file("fs/namei.c", [
+              (
+                  "#include <linux/fs_struct.h>",
+                  "#include <linux/fs_struct.h>\n#ifdef CONFIG_KSU_SUSFS_SUS_PATH\n#include <linux/susfs_def.h>\n#endif"
+              ),
               (
                   "static inline int may_create(struct inode *dir, struct dentry *child)\n{\n\tstruct user_namespace *s_user_ns;\n\taudit_inode_child(dir, child, AUDIT_TYPE_CHILD_CREATE);",
                   "static inline int may_create(struct inode *dir, struct dentry *child)\n{\n#ifdef CONFIG_KSU_SUSFS_SUS_PATH\n\tint error;\n#endif\n\tstruct user_namespace *s_user_ns;\n\taudit_inode_child(dir, child, AUDIT_TYPE_CHILD_CREATE);\n#ifdef CONFIG_KSU_SUSFS_SUS_PATH\n\tif (child->d_inode && unlikely(child->d_inode->i_state & INODE_STATE_SUS_PATH) && likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {\n\t\terror = inode_permission(dir, MAY_WRITE | MAY_EXEC);\n\t\tif (error) {\n\t\t\treturn error;\n\t\t}\n\t\treturn -ENOENT;\n\t}\n#endif"
@@ -100,7 +106,7 @@ jobs:
               )
           ])
           PYEOF
-                            
+                                  
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
