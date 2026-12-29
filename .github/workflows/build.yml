@@ -9,13 +9,13 @@ jobs:
     steps:
       - name: Maximize Build Space
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           df -h
 
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libncurses5-dev lz4 python3 python-is-python3 unzip wget zip cpio kmod openjdk-17-jdk
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libncurses5-dev lz4 python3 python-is-python3 unzip wget zip cpio kmod
 
       - name: Clone LineageOS 24 mt6768 Kernel Source
         run: |
@@ -38,13 +38,6 @@ jobs:
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
           echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
           sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
-
-      - name: Build Matching KernelSU-Next Manager APK
-        working-directory: KernelSU-Next/manager
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease
-          cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/KernelSU-Next-Manager-legacy.apk"
 
       - name: Enable KernelSU Configs
         working-directory: kernel
@@ -125,10 +118,8 @@ jobs:
           cd AnyKernel3
           zip -r9 ../MerlinX-LOS24-KSUNext.zip * -x .git README.md *placeholder
 
-      - name: Upload Build Artifacts
+      - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MerlinX-LOS24-KSUNext-Bundle
-          path: |
-            MerlinX-LOS24-KSUNext.zip
-            KernelSU-Next-Manager-legacy.apk
+          name: MerlinX-LOS24-KSUNext
+          path: MerlinX-LOS24-KSUNext.zip
