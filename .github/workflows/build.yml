@@ -49,22 +49,17 @@ jobs:
           patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch || true
 
           python3 - << 'PYEOF'
-          def show_context(path, keywords):
-              print(f"=== {path} ===")
+          def show_lines(path, start, end):
+              print(f"=== {path} ({start}-{end}) ===")
               with open(path) as f:
                   lines = f.readlines()
-              for i, line in enumerate(lines):
-                  if any(k in line for k in keywords):
-                      start = max(0, i - 2)
-                      end = min(len(lines), i + 18)
-                      print(f"-- Line {i+1} --")
-                      print("".join(lines[start:end]))
+              print("".join(f"{i+1}: {lines[i]}" for i in range(start-1, min(end, len(lines)))))
 
-          show_context("fs/namei.c", ["may_create(", "may_open(", "may_o_create(", "lookup_open(", "do_filp_open("])
-          show_context("fs/namespace.c", ["vfs_kern_mount(", "clone_mnt("])
-          show_context("kernel/kallsyms.c", ["s_show("])
-          PYEOF         
-      
+          show_lines("fs/namei.c", 3275, 3365)
+          show_lines("fs/namespace.c", 1070, 1115)
+          show_lines("kernel/kallsyms.c", 655, 680)
+          PYEOF
+                
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
