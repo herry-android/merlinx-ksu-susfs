@@ -49,6 +49,7 @@ jobs:
         working-directory: kernel
         run: |
           DEFCONFIG="arch/arm64/configs/merlin_defconfig"
+          echo "CONFIG_COMPAT_VDSO=n" >> $DEFCONFIG
           echo "CONFIG_KSU=y" >> $DEFCONFIG
           echo "CONFIG_KSU_SUSFS=y" >> $DEFCONFIG
           echo "CONFIG_KSU_SUSFS_SUS_PATH=y" >> $DEFCONFIG
