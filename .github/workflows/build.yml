@@ -78,13 +78,17 @@ jobs:
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/vendor/merlin.config
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 olddefconfig
           grep -E "CONFIG_KSU|CONFIG_KPROBES|SUSFS" out/.config || true
-          make -j$(nproc --all) O=out ARCH=arm64 \
+          if ! make -j$(nproc --all) O=out ARCH=arm64 \
             CC=clang \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             LLVM=1 \
-            LLVM_IAS=1
+            LLVM_IAS=1 > build.log 2>&1; then
+            echo "=== COMPILER ERRORS ==="
+            grep -n -C 5 "error:" build.log | tail -n 60
+            exit 1
+          fi
           
       - name: Package AnyKernel3 Zip
         run: |
