@@ -1,4 +1,4 @@
-name: Build MerlinX KernelSU-Next
+name: Build MerlinX KernelSU-Next + SUSFS
 
 on:
   workflow_dispatch:
@@ -30,21 +30,47 @@ jobs:
           tar -xzf clang.tar.gz -C clang
           rm clang.tar.gz
 
-      - name: Integrate KernelSU-Next
+      - name: Integrate KernelSU-Next and SUSFS (4.14)
         working-directory: kernel
         run: |
           GH="github.com"
+          GL="gitlab.com"
           git clone --depth=1 -b legacy "https://${GH}/KernelSU-Next/KernelSU-Next.git" ../KernelSU-Next
+          git clone --depth=1 -b kernel-4.14 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
+
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
           echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
           sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 
-      - name: Enable KernelSU Configs
+          cp ../susfs4ksu/kernel_patches/fs/* fs/
+          cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
+
+          cd ../KernelSU-Next
+          patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch || true
+
+          cd ../kernel
+          patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch
+
+      - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
           DEFCONFIG="arch/arm64/configs/vendor/merlin.config"
           echo "CONFIG_KSU=y" >> $DEFCONFIG
           echo "CONFIG_KSU_KPROBES_HOOK=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_SUS_PATH=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_TRY_UMOUNT=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> $DEFCONFIG
+          echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> $DEFCONFIG
 
       - name: Compile Kernel
         working-directory: kernel
@@ -53,7 +79,7 @@ jobs:
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 vendor/mt6768_defconfig
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/vendor/merlin.config
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 olddefconfig
-          grep -E "CONFIG_KSU|CONFIG_KPROBES" out/.config || true
+          grep -E "CONFIG_KSU|CONFIG_SUSFS" out/.config || true
           if ! make -j$(nproc --all) O=out ARCH=arm64 \
             CC=clang \
             CLANG_TRIPLE=aarch64-linux-gnu- \
@@ -78,7 +104,7 @@ jobs:
           ### AnyKernel setup
           # global properties
           properties() { '
-          kernel.string=KernelSU-Next for merlinx
+          kernel.string=KernelSU-Next + SUSFS for merlinx
           do.devicecheck=0
           do.modules=0
           do.systemless=1
@@ -116,10 +142,10 @@ jobs:
           ## end boot install
           EOF
           cd AnyKernel3
-          zip -r9 ../MerlinX-LOS24-KSUNext.zip * -x .git README.md *placeholder
+          zip -r9 ../MerlinX-LOS24-KSUNext-SUSFS.zip * -x .git README.md *placeholder
 
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MerlinX-LOS24-KSUNext
-          path: MerlinX-LOS24-KSUNext.zip
+          name: MerlinX-LOS24-KSUNext-SUSFS
+          path: MerlinX-LOS24-KSUNext-SUSFS.zip
