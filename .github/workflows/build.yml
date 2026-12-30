@@ -102,9 +102,21 @@ jobs:
           inject = target + "\n\tif (option == 0xdeadbeef) {\n" + prctl_block + "\n\t}\n"
           sys_c = "#include <linux/susfs.h>\n" + sys_c.replace(target, inject, 1)
           open("kernel/sys.c", "w").write(sys_c)
-          print("Injected Simonpunk exact v1.5.5 prctl handler into kernel/sys.c")
+
+          sc_path = "../KernelSU-Next/kernel/supercall/supercall.c"
+          sc = open(sc_path).read()
+          s_idx = sc.find("if (magic2 == SUSFS_MAGIC")
+          assert s_idx != -1, "SUSFS_MAGIC block not found"
+          brace = sc.find("{", s_idx)
+          depth, e_idx = 1, brace + 1
+          while depth > 0 and e_idx < len(sc):
+              if sc[e_idx] == "{": depth += 1
+              elif sc[e_idx] == "}": depth -= 1
+              e_idx += 1
+          sc = sc[:s_idx] + sc[e_idx:]
+          open(sc_path, "w").write(sc)
           PYEOF
-                                                                                                                                                    
+                                                                                                                                                     
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
