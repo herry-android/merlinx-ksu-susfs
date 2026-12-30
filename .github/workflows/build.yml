@@ -6,17 +6,20 @@ on:
 jobs:
   build-kernel:
     runs-on: ubuntu-22.04
-    steps:      
+    steps:
       - name: Inspect SUSFS 4.19 Patch Source
         run: |
+          GH="github.com"
           GL="gitlab.com"
           git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
-          echo "=== 10_enable_susfs_for_ksu.patch ==="
-          grep -A 90 "SUSFS_MAGIC" susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch || true
-          echo "=== susfs.h structs & prototypes ==="
-          tail -n 100 susfs4ksu/kernel_patches/include/linux/susfs.h
+          git clone --depth=1 -b legacy-susfs-v2 "https://${GH}/sidex15/KernelSU-Next.git" KernelSU-Next
+          echo "=== 10_enable_susfs_for_ksu.patch (CMD_SUSFS) ==="
+          grep -B 10 -A 70 "CMD_SUSFS_ADD_SUS_PATH" susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch
+          echo "=== sidex15 prctl & init ==="
+          grep -rn -A 25 "ksu_handle_prctl" KernelSU-Next/kernel/
+          grep -rn -C 5 "susfs_init" KernelSU-Next/kernel/
           exit 1
-          
+                
       - name: Maximize Build Space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
