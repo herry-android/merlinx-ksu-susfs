@@ -45,7 +45,11 @@ jobs:
 
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
-          echo "static inline void susfs_set_current_proc_umounted(void) {}" >> include/linux/susfs_def.h
+          cat << 'EOF' >> include/linux/susfs_def.h
+          static inline void susfs_set_current_proc_umounted(void) {}
+          static inline bool susfs_is_current_proc_umounted(void) { return false; }
+          static inline void susfs_start_sdcard_monitor_fn(void) {}
+          EOF
 
           patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch || true
           git checkout -- fs/namei.c fs/namespace.c kernel/kallsyms.c
@@ -75,7 +79,7 @@ jobs:
           ])
 
           p("fs/namespace.c", [
-              ("#include <linux/bootmem.h>", "#include <linux/bootmem.h>\n#include <linux/susfs_def.h>\nextern bool susfs_is_current_ksu_domain(void);\nextern bool susfs_is_current_zygote_domain(void);"),
+              ("#include <linux/bootmem.h>", "#include <linux/bootmem.h>\n#include <linux/susfs_def.h>\n#ifndef CL_COPY_MNT_NS\n#define CL_COPY_MNT_NS 0x100\n#endif\nextern bool susfs_is_current_ksu_domain(void);\nextern bool susfs_is_current_zygote_domain(void);"),
               ("static int mnt_alloc_id(struct mount *mnt)\n{\n\tint res = ida_alloc(&mnt_id_ida, GFP_KERNEL);\n\n\tif (res < 0)\n\t\treturn res;\n\tmnt->mnt_id = res;\n\treturn 0;\n}\n\nstatic void mnt_free_id(struct mount *mnt)\n{\n\tida_free(&mnt_id_ida, mnt->mnt_id);\n}",
                "static int mnt_alloc_id(struct mount *mnt, bool is_sus)\n{\n\tint res = is_sus ? ida_alloc_min(&mnt_id_ida, DEFAULT_SUS_MNT_ID, GFP_KERNEL) : ida_alloc(&mnt_id_ida, GFP_KERNEL);\n\tif (res < 0) return res;\n\tmnt->mnt_id = res;\n\treturn 0;\n}\nstatic void mnt_free_id(struct mount *mnt)\n{\n\tif (mnt->mnt.susfs_mnt_id_backup) ida_free(&mnt_id_ida, mnt->mnt.susfs_mnt_id_backup);\n\tida_free(&mnt_id_ida, mnt->mnt_id);\n}"),
               ("static struct mount *alloc_vfsmnt(const char *name)\n{\n\tstruct mount *mnt = kmem_cache_zalloc(mnt_cache, GFP_KERNEL);\n\tif (mnt) {\n\t\tint err;\n\n\t\terr = mnt_alloc_id(mnt);",
@@ -90,7 +94,7 @@ jobs:
                "value = iter->show_value ? (void *)iter->value : NULL;\n\tif (strstr(iter->name, \"ksu_\") || !strncmp(iter->name, \"susfs_\", 6) || !strncmp(iter->name, \"ksud\", 4)) return 0;")
           ])
           PYEOF
-                                                    
+                                                          
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
