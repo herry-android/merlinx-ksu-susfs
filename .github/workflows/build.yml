@@ -47,18 +47,26 @@ jobs:
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
 
           cat << 'EOF' >> include/linux/susfs_def.h
+          #include <linux/types.h>
+          #define SUSFS_MAGIC 0xFAFAFAFA
+          #define CMD_SUSFS_ADD_SUS_PATH_LOOP 0x55553
+          #define CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS 0x55561
           #define CMD_SUSFS_ADD_SUS_MAP 0x555e0
           #define CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING 0x555f0
           static inline void susfs_set_current_proc_umounted(void) {}
           static inline bool susfs_is_current_proc_umounted(void) { return false; }
           static inline void susfs_start_sdcard_monitor_fn(void) {}
+          static inline void susfs_add_sus_path_loop(void *arg) {}
+          static inline void susfs_set_hide_sus_mnts_for_non_su_procs(void *arg) {}
           static inline void susfs_enable_log(void *arg) {}
           static inline void susfs_add_sus_map(void *arg) {}
           static inline void susfs_set_avc_log_spoofing(void *arg) {}
           static inline void susfs_get_enabled_features(void *arg) {}
+          static inline void susfs_show_variant(void *arg) {}
+          static inline void susfs_show_version(void *arg) {}
           EOF
 
-          sed -i -E 's/susfs_(add_sus_path|add_sus_path_loop|add_sus_mount|add_sus_kstat|update_sus_kstat|add_try_umount|set_uname|set_cmdline_or_bootconfig|add_open_redirect|show_version|show_enabled_features|show_variant|show_sus_su_working_mode)\(arg\)/susfs_\1((void __user *)arg)/g' ../KernelSU-Next/kernel/supercall/supercall.c
+          sed -i -E 's/susfs_(add_sus_path|add_sus_mount|add_sus_kstat|update_sus_kstat|add_try_umount|set_uname|set_cmdline_or_bootconfig|add_open_redirect|show_enabled_features|show_sus_su_working_mode)\(arg\)/susfs_\1((void __user *)arg)/g' ../KernelSU-Next/kernel/supercall/supercall.c
 
           patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch || true
           git checkout -- fs/namei.c fs/namespace.c kernel/kallsyms.c
@@ -103,7 +111,7 @@ jobs:
                "value = iter->show_value ? (void *)iter->value : NULL;\n\tif (strstr(iter->name, \"ksu_\") || !strncmp(iter->name, \"susfs_\", 6) || !strncmp(iter->name, \"ksud\", 4)) return 0;")
           ])
           PYEOF
-                                                                      
+                                                                            
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
