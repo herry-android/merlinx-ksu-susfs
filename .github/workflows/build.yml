@@ -35,7 +35,7 @@ jobs:
         run: |
           GH="github.com"
           GL="gitlab.com"
-          git clone --depth=1 -b next "https://${GH}/KernelSU-Next/KernelSU-Next.git" ../KernelSU-Next
+          git clone --depth=1 -b legacy "https://${GH}/KernelSU-Next/KernelSU-Next.git" ../KernelSU-Next
           git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
 
           cp ../susfs4ksu/ksu_module_susfs/tools/ksu_susfs_arm64 ../ksu_susfs_v155 || true
@@ -84,93 +84,6 @@ jobs:
           inject = target + "\n\tif (option == 0xdeadbeef) {\n" + prctl_block + "\n\t}\n"
           sys_c = "#include <linux/susfs.h>\nextern void susfs_run_try_umount_for_current_mnt_ns(void);\n" + sys_c.replace(target, inject, 1)
           open("kernel/sys.c", "w").write(sys_c)
-          PYEOF
-
-      - name: Integrate KernelSU-Next and SUSFS (4.19)
-        working-directory: kernel
-        run: |
-          GH="github.com"
-          GL="gitlab.com"
-          git clone --depth=1 -b legacy-susfs-v2 "https://${GH}/sidex15/KernelSU-Next.git" ../KernelSU-Next || \
-          git clone --depth=1 -b legacy-susfs "https://${GH}/sidex15/KernelSU-Next.git" ../KernelSU-Next
-          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
-
-          cp ../susfs4ksu/ksu_module_susfs/tools/ksu_susfs_arm64 ../ksu_susfs_v155 || true
-
-          ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
-          echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
-          sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
-
-          cp ../susfs4ksu/kernel_patches/fs/* fs/
-          cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
-
-          cat << 'EOF' >> include/linux/susfs_def.h
-          #include <linux/types.h>
-          #define SUSFS_MAGIC 0xFAFAFAFA
-          #define CMD_SUSFS_ADD_SUS_PATH_LOOP 0x55553
-          #define CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS 0x55561
-          #define CMD_SUSFS_ADD_SUS_MAP 0x555e0
-          #define CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING 0x555f0
-          static inline void susfs_set_current_proc_umounted(void) {}
-          static inline bool susfs_is_current_proc_umounted(void) { return false; }
-          static inline void susfs_start_sdcard_monitor_fn(void) {}
-          EOF
-
-          cat << 'EOF' >> fs/susfs.c
-          #include <linux/workqueue.h>
-          struct workqueue_struct *susfs_extra_works = NULL;
-          void __weak ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid) {}
-          void susfs_try_umount_all(uid_t uid) { susfs_try_umount(uid); }
-          EOF
-
-          sed -i 's/queue_work(susfs_extra_works/if (susfs_extra_works) queue_work(susfs_extra_works/g' ../KernelSU-Next/kernel/hook/setuid_hook.c
-
-          PATCH_419=$(ls ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19*.patch | head -n 1)
-          patch -p1 --fuzz=3 < "$PATCH_419" || true
-          rm -f fs/namespace.c.rej
-
-          python3 - << 'PYEOF'
-          s = open("fs/namespace.c").read()
-          old1 = 'mnt = alloc_vfsmnt(fc->source ?: "none");'
-          new1 = '#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tif (unlikely(susfs_is_current_ksu_domain())) {\n\t\tmnt = alloc_vfsmnt(fc->source ?: "none", true, 0);\n\t} else {\n\t\tmnt = alloc_vfsmnt(fc->source ?: "none", false, 0);\n\t}\n#else\n\tmnt = alloc_vfsmnt(fc->source ?: "none");\n#endif'
-          assert old1 in s, "vfs_create_mount not matched"
-          s = s.replace(old1, new1, 1)
-
-          old2 = '\tstruct super_block *sb = old->mnt.mnt_sb;\n\tstruct mount *mnt;\n\tint err;\n\n\tmnt = alloc_vfsmnt(old->mnt_devname);'
-          new2 = '\tstruct super_block *sb = old->mnt.mnt_sb;\n\tstruct mount *mnt;\n\tint err;\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tbool is_current_ksu_domain = susfs_is_current_ksu_domain();\n\tbool is_current_zygote_domain = susfs_is_current_zygote_domain();\n\tif (unlikely(is_current_ksu_domain)) {\n\t\tif (!(flag & CL_COPY_MNT_NS)) {\n\t\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\t\tgoto bypass_orig_flow;\n\t\t}\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, old->mnt_id);\n\t\tif (mnt) {\n\t\t\tmnt->mnt.susfs_mnt_id_backup = DEFAULT_SUS_MNT_ID_FOR_KSU_PROC_UNSHARE;\n\t\t}\n\t\tgoto bypass_orig_flow;\n\t}\n\tif (likely(is_current_zygote_domain) && (old->mnt_id >= DEFAULT_SUS_MNT_ID)) {\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\tgoto bypass_orig_flow;\n\t}\n\tif ((flag & CL_COPY_MNT_NS) && (old->mnt_id >= DEFAULT_SUS_MNT_ID)) {\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\tgoto bypass_orig_flow;\n\t}\n\tmnt = alloc_vfsmnt(old->mnt_devname, false, 0);\nbypass_orig_flow:\n#else\n\tmnt = alloc_vfsmnt(old->mnt_devname);\n#endif'
-          assert old2 in s, "clone_mnt not matched"
-          s = s.replace(old2, new2, 1)
-          open("fs/namespace.c", "w").write(s)
-
-          p_ksu = open("../susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch").read()
-          start = p_ksu.find("+#ifdef CONFIG_KSU_SUSFS\n+\tif (current_uid_val == 0)")
-          end = p_ksu.find("+#endif //#ifdef CONFIG_KSU_SUSFS\n", start) + len("+#endif //#ifdef CONFIG_KSU_SUSFS\n")
-          assert start != -1 and end > start, "SUSFS prctl block not found in patch"
-          prctl_block = "\n".join(line[1:] for line in p_ksu[start:end].splitlines())
-          prctl_block = prctl_block.replace("current_uid_val", "current_uid().val")
-          prctl_block = prctl_block.replace("ksu_access_ok((void __user*)arg3,", "access_ok(VERIFY_READ, (void __user*)arg3,")
-          prctl_block = prctl_block.replace("ksu_access_ok((void __user*)arg5,", "access_ok(VERIFY_WRITE, (void __user*)arg5,")
-          prctl_block = prctl_block.replace("ksu_access_ok(", "access_ok(VERIFY_WRITE, ")
-
-          sys_c = open("kernel/sys.c").read()
-          target = "SYSCALL_DEFINE5(prctl, int, option, unsigned long, arg2, unsigned long, arg3,\n\t\tunsigned long, arg4, unsigned long, arg5)\n{"
-          assert target in sys_c, "SYSCALL_DEFINE5(prctl) not found in kernel/sys.c"
-          inject = target + "\n\tif (option == 0xdeadbeef) {\n" + prctl_block + "\n\t}\n"
-          sys_c = "#include <linux/susfs.h>\nextern void susfs_run_try_umount_for_current_mnt_ns(void);\n" + sys_c.replace(target, inject, 1)
-          open("kernel/sys.c", "w").write(sys_c)
-
-          sc_path = "../KernelSU-Next/kernel/supercall/supercall.c"
-          sc = open(sc_path).read()
-          s_idx = sc.find("if (magic2 == SUSFS_MAGIC")
-          assert s_idx != -1, "SUSFS_MAGIC block not found"
-          brace = sc.find("{", s_idx)
-          depth, e_idx = 1, brace + 1
-          while depth > 0 and e_idx < len(sc):
-              if sc[e_idx] == "{": depth += 1
-              elif sc[e_idx] == "}": depth -= 1
-              e_idx += 1
-          sc = sc[:s_idx] + sc[e_idx:]
-          open(sc_path, "w").write(sc)
           PYEOF
                                                                                                                                                      
       - name: Enable KernelSU and SUSFS Configs
