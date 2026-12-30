@@ -72,6 +72,10 @@ jobs:
           python3 - << 'PYEOF'
           sc_path = "../KernelSU-Next/kernel/supercall/supercall.c"
           sc = open(sc_path).read()
+          idx = sc.find("SUSFS_MAGIC")
+          print("=== supercall.c context ===")
+          print(sc[max(0, idx-300):idx+600])
+
           start = sc.find("if (magic2 == SUSFS_MAGIC")
           assert start != -1, "SUSFS_MAGIC block not found"
           brace = sc.find("{", start)
@@ -80,20 +84,22 @@ jobs:
               if sc[end] == "{": depth += 1
               elif sc[end] == "}": depth -= 1
               end += 1
+
           v155_block = """if (magic2 == SUSFS_MAGIC && current_uid().val == 0) {
-              if (cmd == CMD_SUSFS_ADD_SUS_PATH) { susfs_add_sus_path((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_ADD_SUS_MOUNT) { susfs_add_sus_mount((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_ADD_SUS_KSTAT) { susfs_add_sus_kstat((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_UPDATE_SUS_KSTAT) { susfs_update_sus_kstat((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_ADD_SUS_KSTAT_STATICALLY) { susfs_add_sus_kstat((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_ADD_TRY_UMOUNT) { susfs_add_try_umount((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_SET_UNAME) { susfs_set_uname((void __user *)arg); return 0; }
+              void __user *uarg = (void __user *)arg;
+              if (cmd == CMD_SUSFS_ADD_SUS_PATH) { susfs_add_sus_path(uarg); return 0; }
+              if (cmd == CMD_SUSFS_ADD_SUS_MOUNT) { susfs_add_sus_mount(uarg); return 0; }
+              if (cmd == CMD_SUSFS_ADD_SUS_KSTAT) { susfs_add_sus_kstat(uarg); return 0; }
+              if (cmd == CMD_SUSFS_UPDATE_SUS_KSTAT) { susfs_update_sus_kstat(uarg); return 0; }
+              if (cmd == CMD_SUSFS_ADD_SUS_KSTAT_STATICALLY) { susfs_add_sus_kstat(uarg); return 0; }
+              if (cmd == CMD_SUSFS_ADD_TRY_UMOUNT) { susfs_add_try_umount(uarg); return 0; }
+              if (cmd == CMD_SUSFS_SET_UNAME) { susfs_set_uname(uarg); return 0; }
               if (cmd == CMD_SUSFS_ENABLE_LOG) { extern bool susfs_is_log_enabled; susfs_is_log_enabled = (bool)(long)arg; return 0; }
-              if (cmd == CMD_SUSFS_SET_CMDLINE_OR_BOOTCONFIG) { susfs_set_cmdline_or_bootconfig((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_ADD_OPEN_REDIRECT) { susfs_add_open_redirect((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_SHOW_VERSION) { copy_to_user((void __user *)arg, SUSFS_VERSION, strlen(SUSFS_VERSION) + 1); return 0; }
-              if (cmd == CMD_SUSFS_SHOW_ENABLED_FEATURES) { char empty = 0; copy_to_user((void __user *)arg, &empty, 1); return 0; }
-              if (cmd == CMD_SUSFS_SHOW_VARIANT) { copy_to_user((void __user *)arg, SUSFS_VARIANT, strlen(SUSFS_VARIANT) + 1); return 0; }
+              if (cmd == CMD_SUSFS_SET_CMDLINE_OR_BOOTCONFIG) { susfs_set_cmdline_or_bootconfig(uarg); return 0; }
+              if (cmd == CMD_SUSFS_ADD_OPEN_REDIRECT) { susfs_add_open_redirect(uarg); return 0; }
+              if (cmd == CMD_SUSFS_SHOW_VERSION) { copy_to_user(uarg, SUSFS_VERSION, strlen(SUSFS_VERSION) + 1); return 0; }
+              if (cmd == CMD_SUSFS_SHOW_ENABLED_FEATURES) { char empty = 0; copy_to_user(uarg, &empty, 1); return 0; }
+              if (cmd == CMD_SUSFS_SHOW_VARIANT) { copy_to_user(uarg, SUSFS_VARIANT, strlen(SUSFS_VARIANT) + 1); return 0; }
               return 0;
           }"""
           sc = "#include <linux/susfs.h>\n" + sc[:start] + v155_block + sc[end:]
