@@ -35,9 +35,9 @@ jobs:
         run: |
           GH="github.com"
           GL="gitlab.com"
-          git clone --depth=1 -b legacy "https://${GH}/KernelSU-Next/KernelSU-Next.git" ../KernelSU-Next
+          git clone --depth=1 -b legacy-susfs-v2 "https://${GH}/sidex15/KernelSU-Next.git" ../KernelSU-Next || \
+          git clone --depth=1 -b legacy-susfs "https://${GH}/sidex15/KernelSU-Next.git" ../KernelSU-Next
           git clone --depth=1 -b kernel-4.14 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
-          git clone --depth=1 "https://${GH}/WildKernels/kernel_patches.git" ../wild_patches
 
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
           echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
@@ -46,13 +46,20 @@ jobs:
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
 
-          cd ../KernelSU-Next
-          KSU_PATCH=$(find ../wild_patches -path "*1.5.5*" -name "*susfs*.patch" | head -n 1)
-          [ -z "$KSU_PATCH" ] && KSU_PATCH="../susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch"
-          echo "Applying KSU patch: $KSU_PATCH"
-          patch -p1 --fuzz=3 < "$KSU_PATCH"
+          cat << 'EOF' >> include/linux/susfs_def.h
+          #define CMD_SUSFS_ADD_SUS_MAP 0x555e0
+          #define CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING 0x555f0
+          static inline void susfs_set_current_proc_umounted(void) {}
+          static inline bool susfs_is_current_proc_umounted(void) { return false; }
+          static inline void susfs_start_sdcard_monitor_fn(void) {}
+          static inline void susfs_enable_log(void *arg) {}
+          static inline void susfs_add_sus_map(void *arg) {}
+          static inline void susfs_set_avc_log_spoofing(void *arg) {}
+          static inline void susfs_get_enabled_features(void *arg) {}
+          EOF
 
-          cd ../kernel
+          sed -i -E 's/susfs_(add_sus_path|add_sus_path_loop|add_sus_mount|add_sus_kstat|update_sus_kstat|add_try_umount|set_uname|set_cmdline_or_bootconfig|add_open_redirect|show_version|show_enabled_features|show_variant|show_sus_su_working_mode)\(arg\)/susfs_\1((void __user *)arg)/g' ../KernelSU-Next/kernel/supercall/supercall.c
+
           patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch || true
           git checkout -- fs/namei.c fs/namespace.c kernel/kallsyms.c
           find . -name "*.rej" -delete
@@ -96,7 +103,7 @@ jobs:
                "value = iter->show_value ? (void *)iter->value : NULL;\n\tif (strstr(iter->name, \"ksu_\") || !strncmp(iter->name, \"susfs_\", 6) || !strncmp(iter->name, \"ksud\", 4)) return 0;")
           ])
           PYEOF
-                                                                
+                                                                      
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
