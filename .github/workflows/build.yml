@@ -30,14 +30,14 @@ jobs:
           tar -xzf clang.tar.gz -C clang
           rm clang.tar.gz
 
-      - name: Integrate KernelSU-Next and SUSFS (4.14)
+      - name: Integrate KernelSU-Next and SUSFS (4.19)
         working-directory: kernel
         run: |
           GH="github.com"
           GL="gitlab.com"
           git clone --depth=1 -b legacy-susfs-v2 "https://${GH}/sidex15/KernelSU-Next.git" ../KernelSU-Next || \
           git clone --depth=1 -b legacy-susfs "https://${GH}/sidex15/KernelSU-Next.git" ../KernelSU-Next
-          git clone --depth=1 -b kernel-4.14 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
+          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
 
           cp ../susfs4ksu/ksu_module_susfs/tools/ksu_susfs_arm64 ../ksu_susfs_v155 || true
 
@@ -48,92 +48,10 @@ jobs:
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
 
-          MAGIC=$(grep -rn "SUSFS_MAGIC" ../susfs4ksu/ | grep -oE "0x[0-9a-fA-F]+" | head -n 1)
-          [ -z "$MAGIC" ] && MAGIC="0x55555555"
-          echo "Exact SUSFS_MAGIC: ${MAGIC}"
-          cat << EOF >> include/linux/susfs_def.h
-          #include <linux/types.h>
-          #define SUSFS_MAGIC ${MAGIC}
-          #define CMD_SUSFS_ADD_SUS_PATH_LOOP 0x55553
-          #define CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS 0x55561
-          #define CMD_SUSFS_ADD_SUS_MAP 0x555e0
-          #define CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING 0x555f0
-          extern void susfs_show_variant(void __user *user_variant);
-          extern void susfs_show_version(void __user *user_version);
-          static inline void susfs_set_current_proc_umounted(void) {}
-          static inline bool susfs_is_current_proc_umounted(void) { return false; }
-          static inline void susfs_start_sdcard_monitor_fn(void) {}
-          static inline void susfs_add_sus_path_loop(void *arg) {}
-          static inline void susfs_set_hide_sus_mnts_for_non_su_procs(void *arg) {}
-          static inline void susfs_enable_log(void *arg) {}
-          static inline void susfs_add_sus_map(void *arg) {}
-          static inline void susfs_set_avc_log_spoofing(void *arg) {}
-          static inline void susfs_get_enabled_features(void *arg) {}
-          EOF
-
-          cat << 'EOF' >> fs/susfs.c
-          #include <linux/workqueue.h>
-          struct workqueue_struct *susfs_extra_works = NULL;
-          void __weak ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid) {}
-          void susfs_show_version(void __user *user_version) {
-              char version[16] = "v1.5.5";
-              if (copy_to_user(user_version, version, sizeof(version)))
-                  pr_err("susfs: copy_to_user version failed\n");
-          }
-          void susfs_show_variant(void __user *user_variant) {
-              char variant[16] = "KSU";
-              if (copy_to_user(user_variant, variant, sizeof(variant)))
-                  pr_err("susfs: copy_to_user variant failed\n");
-          }
-          EOF
-
-          sed -i 's/queue_work(susfs_extra_works/if (susfs_extra_works) queue_work(susfs_extra_works/g' ../KernelSU-Next/kernel/hook/setuid_hook.c
-          sed -i -E 's/susfs_(add_sus_path|add_sus_mount|add_sus_kstat|update_sus_kstat|add_try_umount|set_uname|set_cmdline_or_bootconfig|add_open_redirect|show_variant|show_version|show_enabled_features|show_sus_su_working_mode)\(arg\)/susfs_\1((void __user *)arg)/g' ../KernelSU-Next/kernel/supercall/supercall.c
-
-          patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch || true
-          git checkout -- fs/namei.c fs/namespace.c kernel/kallsyms.c
-          find . -name "*.rej" -delete
-          sed -i '1i #include <linux/susfs_def.h>' fs/dcache.c
-
-          python3 - << 'PYEOF'
-          def p(f, r):
-              s = open(f).read()
-              for i, (a, b) in enumerate(r, 1):
-                  assert a in s, f"{f}:{i}"
-                  s = s.replace(a, b, 1)
-              open(f, 'w').write(s)
-
-          p("fs/namei.c", [
-              ("#include <linux/fs_struct.h>", "#include <linux/fs_struct.h>\n#include <linux/susfs_def.h>"),
-              ("static inline int may_create(struct inode *dir, struct dentry *child)\n{\n\tstruct user_namespace *s_user_ns;\n\taudit_inode_child(dir, child, AUDIT_TYPE_CHILD_CREATE);",
-               "static inline int may_create(struct inode *dir, struct dentry *child)\n{\n\tint error;\n\tstruct user_namespace *s_user_ns;\n\taudit_inode_child(dir, child, AUDIT_TYPE_CHILD_CREATE);\n\tif (child->d_inode && unlikely(child->d_inode->i_state & INODE_STATE_SUS_PATH) && likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {\n\t\terror = inode_permission(dir, MAY_WRITE | MAY_EXEC);\n\t\treturn error ? error : -ENOENT;\n\t}"),
-              ("\tif (!inode)\n\t\treturn -ENOENT;\n\n\tswitch (inode->i_mode & S_IFMT) {",
-               "\tif (!inode)\n\t\treturn -ENOENT;\n\tif (unlikely(inode->i_state & INODE_STATE_SUS_PATH) && likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC))\n\t\treturn -ENOENT;\n\tswitch (inode->i_mode & S_IFMT) {"),
-              ("static int may_o_create(const struct path *dir, struct dentry *dentry, umode_t mode)\n{\n\tstruct user_namespace *s_user_ns;\n\tint error = security_path_mknod(dir, dentry, mode, 0);",
-               "static int may_o_create(const struct path *dir, struct dentry *dentry, umode_t mode)\n{\n\tstruct user_namespace *s_user_ns;\n\tint error;\n\tif (dentry->d_inode && unlikely(dentry->d_inode->i_state & INODE_STATE_SUS_PATH) && likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {\n\t\terror = inode_permission(dir->dentry->d_inode, MAY_WRITE | MAY_EXEC);\n\t\treturn error ? error : -ENOENT;\n\t}\n\terror = security_path_mknod(dir, dentry, mode, 0);"),
-              ("struct file *do_filp_open(int dfd, struct filename *pathname,\n\t\tconst struct open_flags *op)\n{\n\tstruct nameidata nd;\n\tint flags = op->lookup_flags;\n\tstruct file *filp;",
-               "extern struct filename* susfs_get_redirected_path(unsigned long ino);\nstruct file *do_filp_open(int dfd, struct filename *pathname,\n\t\tconst struct open_flags *op)\n{\n\tstruct nameidata nd;\n\tint flags = op->lookup_flags;\n\tstruct file *filp;\n\tstruct filename *fake_pathname;"),
-              ("\tif (unlikely(filp == ERR_PTR(-ESTALE)))\n\t\tfilp = path_openat(&nd, op, flags | LOOKUP_REVAL);\n\trestore_nameidata();\n\treturn filp;",
-               "\tif (unlikely(filp == ERR_PTR(-ESTALE)))\n\t\tfilp = path_openat(&nd, op, flags | LOOKUP_REVAL);\n\tif (!IS_ERR(filp) && unlikely(filp->f_inode->i_state & INODE_STATE_OPEN_REDIRECT) && current_uid().val < 2000) {\n\t\tfake_pathname = susfs_get_redirected_path(filp->f_inode->i_ino);\n\t\tif (!IS_ERR(fake_pathname)) {\n\t\t\trestore_nameidata();\n\t\t\tfilp_close(filp, NULL);\n\t\t\tset_nameidata(&nd, dfd, fake_pathname);\n\t\t\tfilp = path_openat(&nd, op, flags | LOOKUP_RCU);\n\t\t\tif (unlikely(filp == ERR_PTR(-ECHILD))) filp = path_openat(&nd, op, flags);\n\t\t\tif (unlikely(filp == ERR_PTR(-ESTALE))) filp = path_openat(&nd, op, flags | LOOKUP_REVAL);\n\t\t\trestore_nameidata();\n\t\t\tputname(fake_pathname);\n\t\t\treturn filp;\n\t\t}\n\t}\n\trestore_nameidata();\n\treturn filp;")
-          ])
-
-          p("fs/namespace.c", [
-              ("#include <linux/bootmem.h>", "#include <linux/bootmem.h>\n#include <linux/susfs_def.h>\n#ifndef CL_COPY_MNT_NS\n#define CL_COPY_MNT_NS 0x100\n#endif\nextern bool susfs_is_current_ksu_domain(void);\nextern bool susfs_is_current_zygote_domain(void);"),
-              ("static int mnt_alloc_id(struct mount *mnt)\n{\n\tint res = ida_alloc(&mnt_id_ida, GFP_KERNEL);\n\n\tif (res < 0)\n\t\treturn res;\n\tmnt->mnt_id = res;\n\treturn 0;\n}\n\nstatic void mnt_free_id(struct mount *mnt)\n{\n\tida_free(&mnt_id_ida, mnt->mnt_id);\n}",
-               "static int mnt_alloc_id(struct mount *mnt, bool is_sus)\n{\n\tint res = is_sus ? ida_alloc_min(&mnt_id_ida, DEFAULT_SUS_MNT_ID, GFP_KERNEL) : ida_alloc(&mnt_id_ida, GFP_KERNEL);\n\tif (res < 0) return res;\n\tmnt->mnt_id = res;\n\treturn 0;\n}\nstatic void mnt_free_id(struct mount *mnt)\n{\n\tif (mnt->mnt.susfs_mnt_id_backup) ida_free(&mnt_id_ida, mnt->mnt.susfs_mnt_id_backup);\n\tida_free(&mnt_id_ida, mnt->mnt_id);\n}"),
-              ("static struct mount *alloc_vfsmnt(const char *name)\n{\n\tstruct mount *mnt = kmem_cache_zalloc(mnt_cache, GFP_KERNEL);\n\tif (mnt) {\n\t\tint err;\n\n\t\terr = mnt_alloc_id(mnt);",
-               "static struct mount *alloc_vfsmnt(const char *name, bool is_sus, int mnt_id_backup)\n{\n\tstruct mount *mnt = kmem_cache_zalloc(mnt_cache, GFP_KERNEL);\n\tif (mnt) {\n\t\tint err;\n\t\terr = mnt_alloc_id(mnt, is_sus);"),
-              ("mnt = alloc_vfsmnt(fc->source ?: \"none\");", "mnt = alloc_vfsmnt(fc->source ?: \"none\", unlikely(susfs_is_current_ksu_domain()), 0);"),
-              ("\tstruct super_block *sb = old->mnt.mnt_sb;\n\tstruct mount *mnt;\n\tint err;\n\n\tmnt = alloc_vfsmnt(old->mnt_devname);",
-               "\tstruct super_block *sb = old->mnt.mnt_sb;\n\tstruct mount *mnt;\n\tint err;\n\tif (unlikely(susfs_is_current_ksu_domain())) {\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, (flag & CL_COPY_MNT_NS) ? old->mnt_id : 0);\n\t\tif (mnt && (flag & CL_COPY_MNT_NS)) mnt->mnt.susfs_mnt_id_backup = DEFAULT_SUS_MNT_ID_FOR_KSU_PROC_UNSHARE;\n\t\tgoto bypass_orig_flow;\n\t}\n\tif ((susfs_is_current_zygote_domain() || (flag & CL_COPY_MNT_NS)) && old->mnt_id >= DEFAULT_SUS_MNT_ID) {\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\tgoto bypass_orig_flow;\n\t}\n\tmnt = alloc_vfsmnt(old->mnt_devname, false, 0);\nbypass_orig_flow:")
-          ])
-
-          p("kernel/kallsyms.c", [
-              ("value = iter->show_value ? (void *)iter->value : NULL;",
-               "value = iter->show_value ? (void *)iter->value : NULL;\n\tif (strstr(iter->name, \"ksu_\") || !strncmp(iter->name, \"susfs_\", 6) || !strncmp(iter->name, \"ksud\", 4)) return 0;")
-          ])
-          PYEOF
-                                                                                                                
+          PATCH_419=$(ls ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19*.patch | head -n 1)
+          echo "Using patch: $PATCH_419"
+          patch -p1 --fuzz=3 < "$PATCH_419"
+                                                                                                                      
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
