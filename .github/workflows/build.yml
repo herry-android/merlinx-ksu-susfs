@@ -66,6 +66,13 @@ jobs:
           static inline void susfs_show_version(void *arg) {}
           EOF
 
+          cat << 'EOF' >> fs/susfs.c
+          #include <linux/workqueue.h>
+          struct workqueue_struct *susfs_extra_works = NULL;
+          void __weak ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid) {}
+          EOF
+
+          sed -i 's/queue_work(susfs_extra_works/if (susfs_extra_works) queue_work(susfs_extra_works/g' ../KernelSU-Next/kernel/hook/setuid_hook.c
           sed -i -E 's/susfs_(add_sus_path|add_sus_mount|add_sus_kstat|update_sus_kstat|add_try_umount|set_uname|set_cmdline_or_bootconfig|add_open_redirect|show_enabled_features|show_sus_su_working_mode)\(arg\)/susfs_\1((void __user *)arg)/g' ../KernelSU-Next/kernel/supercall/supercall.c
 
           patch -p1 --fuzz=3 < ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.14.patch || true
@@ -111,7 +118,7 @@ jobs:
                "value = iter->show_value ? (void *)iter->value : NULL;\n\tif (strstr(iter->name, \"ksu_\") || !strncmp(iter->name, \"susfs_\", 6) || !strncmp(iter->name, \"ksud\", 4)) return 0;")
           ])
           PYEOF
-                                                                            
+                                                                                  
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
