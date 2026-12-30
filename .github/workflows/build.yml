@@ -13,13 +13,12 @@ jobs:
           GL="gitlab.com"
           git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
           git clone --depth=1 -b legacy-susfs-v2 "https://${GH}/sidex15/KernelSU-Next.git" KernelSU-Next
-          echo "=== 10_enable_susfs_for_ksu.patch (part 2) ==="
-          grep -A 215 "CMD_SUSFS_ADD_TRY_UMOUNT" susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch
-          echo "=== sidex15 hook & init files ==="
-          ls -la KernelSU-Next/kernel/hook/ KernelSU-Next/kernel/core/
-          cat KernelSU-Next/kernel/core/init.c
+          echo "=== 10_enable_susfs_for_ksu.patch (part 3) ==="
+          grep -A 160 "CMD_SUSFS_SET_UNAME" susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch
+          echo "=== init.c top ==="
+          head -n 120 KernelSU-Next/kernel/core/init.c
           exit 1
-                          
+                                    
       - name: Maximize Build Space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
