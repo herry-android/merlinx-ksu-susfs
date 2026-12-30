@@ -39,6 +39,8 @@ jobs:
           git clone --depth=1 -b legacy-susfs "https://${GH}/sidex15/KernelSU-Next.git" ../KernelSU-Next
           git clone --depth=1 -b kernel-4.14 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
 
+          cp ../susfs4ksu/ksu_module_susfs/tools/ksu_susfs_arm64 ../ksu_susfs_v155 || true
+
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
           echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
           sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
@@ -46,8 +48,9 @@ jobs:
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
 
-          MAGIC=$(grep -E "#define SUSFS_MAGIC" include/linux/susfs.h | awk '{print $3}')
+          MAGIC=$(grep -rn "SUSFS_MAGIC" ../susfs4ksu/ | grep -oE "0x[0-9a-fA-F]+" | head -n 1)
           [ -z "$MAGIC" ] && MAGIC="0x55555555"
+          echo "Exact SUSFS_MAGIC: ${MAGIC}"
           cat << EOF >> include/linux/susfs_def.h
           #include <linux/types.h>
           #define SUSFS_MAGIC ${MAGIC}
@@ -130,7 +133,7 @@ jobs:
                "value = iter->show_value ? (void *)iter->value : NULL;\n\tif (strstr(iter->name, \"ksu_\") || !strncmp(iter->name, \"susfs_\", 6) || !strncmp(iter->name, \"ksud\", 4)) return 0;")
           ])
           PYEOF
-                                                                                                          
+                                                                                                                
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
@@ -228,4 +231,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MerlinX-LOS24-KSUNext-SUSFS
-          path: MerlinX-LOS24-KSUNext-SUSFS.zip
+          path: |
+            MerlinX-LOS24-KSUNext-SUSFS.zip
+            ksu_susfs_v155
