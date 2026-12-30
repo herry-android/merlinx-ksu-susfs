@@ -183,7 +183,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-
+      
+      - name: Prepare Android SDK Directory
+        run: sudo mkdir -p /usr/local/lib/android && sudo chown -R $USER:$USER /usr/local/lib/android
+        
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
