@@ -46,9 +46,12 @@ jobs:
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
 
-          cat << 'EOF' >> include/linux/susfs_def.h
+          MAGIC=$(grep -E "#define SUSFS_MAGIC" include/linux/susfs.h | awk '{print $3}')
+          [ -z "$MAGIC" ] && MAGIC="0x55555555"
+          echo "Detected SUSFS_MAGIC: ${MAGIC}"
+          cat << EOF >> include/linux/susfs_def.h
           #include <linux/types.h>
-          #define SUSFS_MAGIC 0xFAFAFAFA
+          #define SUSFS_MAGIC ${MAGIC}
           #define CMD_SUSFS_ADD_SUS_PATH_LOOP 0x55553
           #define CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS 0x55561
           #define CMD_SUSFS_ADD_SUS_MAP 0x555e0
@@ -118,7 +121,7 @@ jobs:
                "value = iter->show_value ? (void *)iter->value : NULL;\n\tif (strstr(iter->name, \"ksu_\") || !strncmp(iter->name, \"susfs_\", 6) || !strncmp(iter->name, \"ksud\", 4)) return 0;")
           ])
           PYEOF
-                                                                                  
+                                                                                        
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
