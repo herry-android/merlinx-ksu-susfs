@@ -100,7 +100,7 @@ jobs:
           target = "SYSCALL_DEFINE5(prctl, int, option, unsigned long, arg2, unsigned long, arg3,\n\t\tunsigned long, arg4, unsigned long, arg5)\n{"
           assert target in sys_c, "SYSCALL_DEFINE5(prctl) not found in kernel/sys.c"
           inject = target + "\n\tif (option == 0xdeadbeef) {\n" + prctl_block + "\n\t}\n"
-          sys_c = "#include <linux/susfs.h>\n" + sys_c.replace(target, inject, 1)
+          sys_c = "#include <linux/susfs.h>\nextern void susfs_run_try_umount_for_current_mnt_ns(void);\n" + sys_c.replace(target, inject, 1)
           open("kernel/sys.c", "w").write(sys_c)
 
           sc_path = "../KernelSU-Next/kernel/supercall/supercall.c"
