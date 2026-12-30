@@ -64,6 +64,7 @@ jobs:
           #include <linux/workqueue.h>
           struct workqueue_struct *susfs_extra_works = NULL;
           void __weak ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid) {}
+          void susfs_try_umount_all(uid_t uid) { susfs_try_umount(uid); }
           EOF
 
           sed -i 's/queue_work(susfs_extra_works/if (susfs_extra_works) queue_work(susfs_extra_works/g' ../KernelSU-Next/kernel/hook/setuid_hook.c
@@ -116,7 +117,7 @@ jobs:
           s = s.replace(old2, new2, 1)
           open("fs/namespace.c", "w").write(s)
           PYEOF
-                                                                                                                                              
+                                                                                                                                                    
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
