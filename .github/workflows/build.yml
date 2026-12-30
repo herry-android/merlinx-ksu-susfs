@@ -6,19 +6,7 @@ on:
 jobs:
   build-kernel:
     runs-on: ubuntu-22.04
-    steps:
-      - name: Inspect SUSFS 4.19 Patch Source
-        run: |
-          GH="github.com"
-          GL="gitlab.com"
-          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
-          git clone --depth=1 -b legacy-susfs-v2 "https://${GH}/sidex15/KernelSU-Next.git" KernelSU-Next
-          echo "=== 10_enable_susfs_for_ksu.patch (part 3) ==="
-          grep -A 160 "CMD_SUSFS_SET_UNAME" susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch
-          echo "=== init.c top ==="
-          head -n 120 KernelSU-Next/kernel/core/init.c
-          exit 1
-                                    
+    steps:                                      
       - name: Maximize Build Space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
@@ -81,44 +69,6 @@ jobs:
 
           sed -i 's/queue_work(susfs_extra_works/if (susfs_extra_works) queue_work(susfs_extra_works/g' ../KernelSU-Next/kernel/hook/setuid_hook.c
 
-          python3 - << 'PYEOF'
-          sc_path = "../KernelSU-Next/kernel/supercall/supercall.c"
-          sc = open(sc_path).read()
-          idx = sc.find("SUSFS_MAGIC")
-          print("=== supercall.c context ===")
-          print(sc[max(0, idx-300):idx+600])
-
-          start = sc.find("if (magic2 == SUSFS_MAGIC")
-          assert start != -1, "SUSFS_MAGIC block not found"
-          brace = sc.find("{", start)
-          depth, end = 1, brace + 1
-          while depth > 0 and end < len(sc):
-              if sc[end] == "{": depth += 1
-              elif sc[end] == "}": depth -= 1
-              end += 1
-
-          v155_block = """if (magic2 == SUSFS_MAGIC && current_uid().val == 0) {
-              void __user *uarg = NULL;
-              if (copy_from_user(&uarg, arg, sizeof(uarg))) return 0;
-              if (cmd == CMD_SUSFS_ADD_SUS_PATH) { susfs_add_sus_path(uarg); return 0; }
-              if (cmd == CMD_SUSFS_ADD_SUS_MOUNT) { susfs_add_sus_mount(uarg); return 0; }
-              if (cmd == CMD_SUSFS_ADD_SUS_KSTAT) { susfs_add_sus_kstat(uarg); return 0; }
-              if (cmd == CMD_SUSFS_UPDATE_SUS_KSTAT) { susfs_update_sus_kstat(uarg); return 0; }
-              if (cmd == CMD_SUSFS_ADD_SUS_KSTAT_STATICALLY) { susfs_add_sus_kstat(uarg); return 0; }
-              if (cmd == CMD_SUSFS_ADD_TRY_UMOUNT) { susfs_add_try_umount(uarg); return 0; }
-              if (cmd == CMD_SUSFS_SET_UNAME) { susfs_set_uname(uarg); return 0; }
-              if (cmd == CMD_SUSFS_ENABLE_LOG) { extern bool susfs_is_log_enabled; susfs_is_log_enabled = (bool)(long)arg; return 0; }
-              if (cmd == CMD_SUSFS_SET_CMDLINE_OR_BOOTCONFIG) { susfs_set_cmdline_or_bootconfig(uarg); return 0; }
-              if (cmd == CMD_SUSFS_ADD_OPEN_REDIRECT) { susfs_add_open_redirect(uarg); return 0; }
-              if (cmd == CMD_SUSFS_SHOW_VERSION) { copy_to_user(uarg, SUSFS_VERSION, strlen(SUSFS_VERSION) + 1); return 0; }
-              if (cmd == CMD_SUSFS_SHOW_ENABLED_FEATURES) { char empty = 0; copy_to_user(uarg, &empty, 1); return 0; }
-              if (cmd == CMD_SUSFS_SHOW_VARIANT) { copy_to_user(uarg, SUSFS_VARIANT, strlen(SUSFS_VARIANT) + 1); return 0; }
-              return 0;
-          }"""
-          sc = "#include <linux/susfs.h>\n" + sc[:start] + v155_block + sc[end:]
-          open(sc_path, "w").write(sc)
-          PYEOF
-
           PATCH_419=$(ls ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19*.patch | head -n 1)
           patch -p1 --fuzz=3 < "$PATCH_419" || true
           rm -f fs/namespace.c.rej
@@ -135,6 +85,24 @@ jobs:
           assert old2 in s, "clone_mnt not matched"
           s = s.replace(old2, new2, 1)
           open("fs/namespace.c", "w").write(s)
+
+          p_ksu = open("../susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch").read()
+          start = p_ksu.find("+#ifdef CONFIG_KSU_SUSFS\n+\tif (current_uid_val == 0)")
+          end = p_ksu.find("+#endif //#ifdef CONFIG_KSU_SUSFS\n", start) + len("+#endif //#ifdef CONFIG_KSU_SUSFS\n")
+          assert start != -1 and end > start, "SUSFS prctl block not found in patch"
+          prctl_block = "\n".join(line[1:] for line in p_ksu[start:end].splitlines())
+          prctl_block = prctl_block.replace("current_uid_val", "current_uid().val")
+          prctl_block = prctl_block.replace("ksu_access_ok((void __user*)arg3,", "access_ok(VERIFY_READ, (void __user*)arg3,")
+          prctl_block = prctl_block.replace("ksu_access_ok((void __user*)arg5,", "access_ok(VERIFY_WRITE, (void __user*)arg5,")
+          prctl_block = prctl_block.replace("ksu_access_ok(", "access_ok(VERIFY_WRITE, ")
+
+          sys_c = open("kernel/sys.c").read()
+          target = "SYSCALL_DEFINE5(prctl, int, option, unsigned long, arg2, unsigned long, arg3,\n\t\tunsigned long, arg4, unsigned long, arg5)\n{"
+          assert target in sys_c, "SYSCALL_DEFINE5(prctl) not found in kernel/sys.c"
+          inject = target + "\n\tif (option == 0xdeadbeef) {\n" + prctl_block + "\n\t}\n"
+          sys_c = "#include <linux/susfs.h>\n" + sys_c.replace(target, inject, 1)
+          open("kernel/sys.c", "w").write(sys_c)
+          print("Injected Simonpunk exact v1.5.5 prctl handler into kernel/sys.c")
           PYEOF
                                                                                                                                                     
       - name: Enable KernelSU and SUSFS Configs
