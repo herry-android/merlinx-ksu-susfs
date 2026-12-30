@@ -48,8 +48,58 @@ jobs:
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
 
+          cat << 'EOF' >> include/linux/susfs_def.h
+          #include <linux/types.h>
+          #define SUSFS_MAGIC 0xFAFAFAFA
+          #define CMD_SUSFS_ADD_SUS_PATH_LOOP 0x55553
+          #define CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS 0x55561
+          #define CMD_SUSFS_ADD_SUS_MAP 0x555e0
+          #define CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING 0x555f0
+          static inline void susfs_set_current_proc_umounted(void) {}
+          static inline bool susfs_is_current_proc_umounted(void) { return false; }
+          static inline void susfs_start_sdcard_monitor_fn(void) {}
+          EOF
+
+          cat << 'EOF' >> fs/susfs.c
+          #include <linux/workqueue.h>
+          struct workqueue_struct *susfs_extra_works = NULL;
+          void __weak ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid) {}
+          EOF
+
+          sed -i 's/queue_work(susfs_extra_works/if (susfs_extra_works) queue_work(susfs_extra_works/g' ../KernelSU-Next/kernel/hook/setuid_hook.c
+
+          python3 - << 'PYEOF'
+          sc_path = "../KernelSU-Next/kernel/supercall/supercall.c"
+          sc = open(sc_path).read()
+          start = sc.find("if (magic2 == SUSFS_MAGIC")
+          assert start != -1, "SUSFS_MAGIC block not found"
+          brace = sc.find("{", start)
+          depth, end = 1, brace + 1
+          while depth > 0 and end < len(sc):
+              if sc[end] == "{": depth += 1
+              elif sc[end] == "}": depth -= 1
+              end += 1
+          v155_block = """if (magic2 == SUSFS_MAGIC && current_uid().val == 0) {
+              if (cmd == CMD_SUSFS_ADD_SUS_PATH) { susfs_add_sus_path((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_ADD_SUS_MOUNT) { susfs_add_sus_mount((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_ADD_SUS_KSTAT) { susfs_add_sus_kstat((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_UPDATE_SUS_KSTAT) { susfs_update_sus_kstat((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_ADD_SUS_KSTAT_STATICALLY) { susfs_add_sus_kstat((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_ADD_TRY_UMOUNT) { susfs_add_try_umount((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_SET_UNAME) { susfs_set_uname((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_ENABLE_LOG) { susfs_enable_log((int)(long)arg); return 0; }
+              if (cmd == CMD_SUSFS_SET_CMDLINE_OR_BOOTCONFIG) { susfs_set_cmdline_or_bootconfig((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_ADD_OPEN_REDIRECT) { susfs_add_open_redirect((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_SHOW_VERSION) { susfs_get_version((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_SHOW_ENABLED_FEATURES) { susfs_get_enabled_features((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_SHOW_VARIANT) { susfs_get_variant((void __user *)arg); return 0; }
+              return 0;
+          }"""
+          sc = "#include <linux/susfs.h>\n" + sc[:start] + v155_block + sc[end:]
+          open(sc_path, "w").write(sc)
+          PYEOF
+
           PATCH_419=$(ls ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19*.patch | head -n 1)
-          echo "Using patch: $PATCH_419"
           patch -p1 --fuzz=3 < "$PATCH_419" || true
           rm -f fs/namespace.c.rej
 
@@ -65,9 +115,8 @@ jobs:
           assert old2 in s, "clone_mnt not matched"
           s = s.replace(old2, new2, 1)
           open("fs/namespace.c", "w").write(s)
-          print("fs/namespace.c patched cleanly")
           PYEOF
-                                                                                                                            
+                                                                                                                                  
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
