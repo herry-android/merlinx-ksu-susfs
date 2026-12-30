@@ -87,12 +87,12 @@ jobs:
               if (cmd == CMD_SUSFS_ADD_SUS_KSTAT_STATICALLY) { susfs_add_sus_kstat((void __user *)arg); return 0; }
               if (cmd == CMD_SUSFS_ADD_TRY_UMOUNT) { susfs_add_try_umount((void __user *)arg); return 0; }
               if (cmd == CMD_SUSFS_SET_UNAME) { susfs_set_uname((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_ENABLE_LOG) { susfs_enable_log((int)(long)arg); return 0; }
+              if (cmd == CMD_SUSFS_ENABLE_LOG) { extern bool susfs_is_log_enabled; susfs_is_log_enabled = (bool)(long)arg; return 0; }
               if (cmd == CMD_SUSFS_SET_CMDLINE_OR_BOOTCONFIG) { susfs_set_cmdline_or_bootconfig((void __user *)arg); return 0; }
               if (cmd == CMD_SUSFS_ADD_OPEN_REDIRECT) { susfs_add_open_redirect((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_SHOW_VERSION) { susfs_get_version((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_SHOW_ENABLED_FEATURES) { susfs_get_enabled_features((void __user *)arg); return 0; }
-              if (cmd == CMD_SUSFS_SHOW_VARIANT) { susfs_get_variant((void __user *)arg); return 0; }
+              if (cmd == CMD_SUSFS_SHOW_VERSION) { copy_to_user((void __user *)arg, SUSFS_VERSION, strlen(SUSFS_VERSION) + 1); return 0; }
+              if (cmd == CMD_SUSFS_SHOW_ENABLED_FEATURES) { char empty = 0; copy_to_user((void __user *)arg, &empty, 1); return 0; }
+              if (cmd == CMD_SUSFS_SHOW_VARIANT) { copy_to_user((void __user *)arg, SUSFS_VARIANT, strlen(SUSFS_VARIANT) + 1); return 0; }
               return 0;
           }"""
           sc = "#include <linux/susfs.h>\n" + sc[:start] + v155_block + sc[end:]
@@ -116,7 +116,7 @@ jobs:
           s = s.replace(old2, new2, 1)
           open("fs/namespace.c", "w").write(s)
           PYEOF
-                                                                                                                                  
+                                                                                                                                              
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
