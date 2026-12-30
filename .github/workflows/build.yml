@@ -72,6 +72,16 @@ jobs:
           #include <linux/workqueue.h>
           struct workqueue_struct *susfs_extra_works = NULL;
           void __weak ksu_try_umount(const char *mnt, bool check_mnt, int flags, uid_t uid) {}
+          void susfs_show_version(void __user *user_version) {
+              char version[16] = "v1.5.5";
+              if (copy_to_user(user_version, version, sizeof(version)))
+                  pr_err("susfs: copy_to_user version failed\n");
+          }
+          void susfs_show_variant(void __user *user_variant) {
+              char variant[16] = "KSU";
+              if (copy_to_user(user_variant, variant, sizeof(variant)))
+                  pr_err("susfs: copy_to_user variant failed\n");
+          }
           EOF
 
           sed -i 's/queue_work(susfs_extra_works/if (susfs_extra_works) queue_work(susfs_extra_works/g' ../KernelSU-Next/kernel/hook/setuid_hook.c
@@ -120,7 +130,7 @@ jobs:
                "value = iter->show_value ? (void *)iter->value : NULL;\n\tif (strstr(iter->name, \"ksu_\") || !strncmp(iter->name, \"susfs_\", 6) || !strncmp(iter->name, \"ksud\", 4)) return 0;")
           ])
           PYEOF
-                                                                                                    
+                                                                                                          
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
