@@ -86,7 +86,8 @@ jobs:
               end += 1
 
           v155_block = """if (magic2 == SUSFS_MAGIC && current_uid().val == 0) {
-              void __user *uarg = (void __user *)arg;
+              void __user *uarg = NULL;
+              if (copy_from_user(&uarg, arg, sizeof(uarg))) return 0;
               if (cmd == CMD_SUSFS_ADD_SUS_PATH) { susfs_add_sus_path(uarg); return 0; }
               if (cmd == CMD_SUSFS_ADD_SUS_MOUNT) { susfs_add_sus_mount(uarg); return 0; }
               if (cmd == CMD_SUSFS_ADD_SUS_KSTAT) { susfs_add_sus_kstat(uarg); return 0; }
