@@ -1,0 +1,15 @@
+name: Check KSU-Legacy Kbuild
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Print Kbuild & Signature Lines
+        run: |
+          GH="github.com"
+          git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
+          grep -rnE "EXPECTED|SIGN|check_v2_signature" ksu/kernel/ || true
+          cat ksu/kernel/Kbuild || true
