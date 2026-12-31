@@ -35,7 +35,7 @@ jobs:
         run: |
           GH="github.com"
           GL="gitlab.com"
-          git clone --depth=1 -b legacy "https://${GH}/KernelSU-Next/KernelSU-Next.git" ../KernelSU-Next
+          git clone --depth=1 -b v3.4.0 "https://${GH}/KernelSU-Next/KernelSU-Next.git" ../KernelSU-Next
           git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
 
           cp ../susfs4ksu/ksu_module_susfs/tools/ksu_susfs_arm64 ../ksu_susfs_v155 || true
@@ -178,35 +178,7 @@ jobs:
           EOF
           cd AnyKernel3
           zip -r9 ../MerlinX-LOS24-KSUNext-SUSFS.zip * -x .git README.md *placeholder
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Setup Android SDK
-        run: |
-          sudo mkdir -p /usr/local/lib/android/sdk/cmdline-tools
-          sudo chown -R $USER:$USER /usr/local/lib/android
-          DL="dl.""google.com"
-          wget -q "https://${DL}/android/repository/commandlinetools-linux-12266719_latest.zip" -O /tmp/cmdtools.zip
-          unzip -q /tmp/cmdtools.zip -d /usr/local/lib/android/sdk/cmdline-tools
-          mv /usr/local/lib/android/sdk/cmdline-tools/cmdline-tools /usr/local/lib/android/sdk/cmdline-tools/latest
-          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null
-          /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> $GITHUB_ENV
-
-      - name: Build Matching Manager APK (33337)
-        working-directory: KernelSU-Next
-        run: |
-          ls -la
-          if [ -f "manager/gradlew" ]; then
-            cd manager && ./gradlew assembleRelease
-          else
-            ./gradlew :manager:assembleRelease
-          fi
-
+      
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -214,5 +186,3 @@ jobs:
           path: |
             MerlinX-LOS24-KSUNext-SUSFS.zip
             ksu_susfs_v155
-            KernelSU-Next/manager/app/build/outputs/apk/release/*.apk
-            KernelSU-Next/manager/build/outputs/apk/release/*.apk
