@@ -7,23 +7,22 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Verify Exact v2.0.0 Commit Against legacy-susfs
+      - name: Verify Exact 8a749f02 (v2.0.0) Commit
         run: |
           GH="github.com"
           GL="gitlab.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
           git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs2
-          cd susfs2
-          git log --oneline --grep="2.0.0" -n 5
-          V200_SHA=$(git log --format="%H" --grep="2.0.0" -n 1)
-          echo "V200_SHA=$V200_SHA"
-          git checkout "$V200_SHA"
-          cd ..
+          git -C susfs2 checkout 8a749f02
           python3 - << 'EOF'
-          import re
+          import re, glob
           h200 = open("susfs2/kernel_patches/include/linux/susfs.h").read()
           c200 = open("susfs2/kernel_patches/fs/susfs.c").read()
           ksu_sc = open("ksu/kernel/supercalls.c").read()
           called_ksu = set(re.findall(r'\b(susfs_[a-zA-Z0-9_]+)\s*\(', ksu_sc))
           print("Missing from ksu supercalls.c:", [f for f in sorted(called_ksu) if f not in c200 and f not in h200])
+          ksu_all = "\n".join(open(p).read() for p in glob.glob("ksu/kernel/*.c"))
+          defs_c200 = set(re.findall(r'^(?:void|int|bool|long|unsigned\s+int|char\s*\*)\s+(susfs_[a-zA-Z0-9_]+)\s*\(', c200, re.M))
+          defs_ksu = set(re.findall(r'^(?:void|int|bool|long|unsigned\s+int|char\s*\*)\s+(susfs_[a-zA-Z0-9_]+)\s*\(', ksu_all, re.M))
+          print("Duplicate functions:", sorted(defs_c200 & defs_ksu))
           EOF
