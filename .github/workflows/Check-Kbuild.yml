@@ -7,7 +7,11 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check simonpunk/susfs4ksu Branches
+      - name: Check next-non-gki-susfs & next-susfs SUSFS Version
         run: |
-          GL="gitlab.com"
-          git ls-remote --heads "https://${GL}/simonpunk/susfs4ksu.git"
+          GH="github.com"
+          for br in next-non-gki-susfs next-susfs; do
+            echo "=== BRANCH: $br ==="
+            git clone --depth=1 -b "$br" "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" "ksu-$br"
+            grep -rnE "CMD_SUSFS|SUSFS_MAGIC|0xdeadbeef" "ksu-$br/kernel/" | head -n 20
+          done
