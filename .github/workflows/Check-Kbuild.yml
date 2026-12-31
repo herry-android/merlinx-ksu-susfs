@@ -7,9 +7,8 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check KSU-Legacy Branches & WildKernels SUSFS
+      - name: Check next-susfs_v1.5.5-v1.5.7 Branch
         run: |
           GH="github.com"
-          git ls-remote --heads "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git"
-          git clone --depth=1 "https://${GH}/WildKernels/kernel_patches.git" wk
-          find wk/next/susfs_fix_patches/ -maxdepth 2 -type f | sort
+          git clone --depth=1 -b next-susfs_v1.5.5-v1.5.7 "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
+          grep -rnE "KSU_NEXT_MANAGER_|susfs" ksu/kernel/Kbuild ksu/kernel/Makefile || true
