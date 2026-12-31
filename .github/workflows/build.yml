@@ -40,7 +40,6 @@ jobs:
           sed -i 's/KSU_NEXT_EXPECTED_SIZE := 0x3e6/KSU_NEXT_EXPECTED_SIZE := 0x2e8/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/KSU_NEXT_EXPECTED_HASH := 79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7/KSU_NEXT_EXPECTED_HASH := d1c5f6a108c60ccdc0545e859b7f1edf6703c2a7dc61abe2291e4a4c6c06a5ae/g' ../KernelSU-Next/kernel/Makefile
           grep -n "KSU_NEXT_EXPECTED_" ../KernelSU-Next/kernel/Makefile
-          
           cp ../susfs4ksu/ksu_module_susfs/tools/ksu_susfs_arm64 ../ksu_susfs_v155 || true
 
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
@@ -49,10 +48,7 @@ jobs:
 
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
-
-          cat << 'EOF' >> fs/susfs.c
-          void susfs_try_umount_all(uid_t uid) { susfs_try_umount(uid); }
-          EOF
+          sed -i 's/bool susfs_is_sus_su_hooks_enabled __read_mostly = false;/extern bool susfs_is_sus_su_hooks_enabled;/g' fs/susfs.c
 
           PATCH_419=$(ls ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19*.patch | head -n 1)
           patch -p1 --fuzz=3 < "$PATCH_419" || true
@@ -70,25 +66,8 @@ jobs:
           assert old2 in s, "clone_mnt not matched"
           s = s.replace(old2, new2, 1)
           open("fs/namespace.c", "w").write(s)
-
-          p_ksu = open("../susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch").read()
-          start = p_ksu.find("+#ifdef CONFIG_KSU_SUSFS\n+\tif (current_uid_val == 0)")
-          end = p_ksu.find("+#endif //#ifdef CONFIG_KSU_SUSFS\n", start) + len("+#endif //#ifdef CONFIG_KSU_SUSFS\n")
-          assert start != -1 and end > start, "SUSFS prctl block not found in patch"
-          prctl_block = "\n".join(line[1:] for line in p_ksu[start:end].splitlines())
-          prctl_block = prctl_block.replace("current_uid_val", "current_uid().val")
-          prctl_block = prctl_block.replace("ksu_access_ok((void __user*)arg3,", "access_ok(VERIFY_READ, (void __user*)arg3,")
-          prctl_block = prctl_block.replace("ksu_access_ok((void __user*)arg5,", "access_ok(VERIFY_WRITE, (void __user*)arg5,")
-          prctl_block = prctl_block.replace("ksu_access_ok(", "access_ok(VERIFY_WRITE, ")
-
-          sys_c = open("kernel/sys.c").read()
-          target = "SYSCALL_DEFINE5(prctl, int, option, unsigned long, arg2, unsigned long, arg3,\n\t\tunsigned long, arg4, unsigned long, arg5)\n{"
-          assert target in sys_c, "SYSCALL_DEFINE5(prctl) not found in kernel/sys.c"
-          inject = target + "\n\tif (option == 0xdeadbeef) {\n" + prctl_block + "\n\t}\n"
-          sys_c = "#include <linux/susfs.h>\nextern void susfs_run_try_umount_for_current_mnt_ns(void);\n" + sys_c.replace(target, inject, 1)
-          open("kernel/sys.c", "w").write(sys_c)
           PYEOF
-                                                                                                                                                     
+                                                                                                                                                           
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
