@@ -7,11 +7,9 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check next-non-gki-susfs & next-susfs SUSFS Version
+      - name: Check SUSFS v2.0.0 Files vs legacy-susfs
         run: |
-          GH="github.com"
-          for br in next-non-gki-susfs next-susfs; do
-            echo "=== BRANCH: $br ==="
-            git clone --depth=1 -b "$br" "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" "ksu-$br"
-            grep -rnE "CMD_SUSFS|SUSFS_MAGIC|0xdeadbeef" "ksu-$br/kernel/" | head -n 20
-          done
+          GL="gitlab.com"
+          git clone --depth=1 -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs2
+          grep -n "SUSFS_VERSION" susfs2/kernel_patches/include/linux/susfs.h
+          ls -la susfs2/kernel_patches/fs/ susfs2/kernel_patches/include/linux/
