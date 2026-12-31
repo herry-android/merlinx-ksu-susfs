@@ -35,13 +35,11 @@ jobs:
         run: |
           GH="github.com"
           GL="gitlab.com"
-          git clone --depth=1 -b legacy "https://${GH}/KernelSU-Next/KernelSU-Next.git" ../KernelSU-Next
+          git clone --depth=1 -b next-susfs_v1.5.5-v1.5.7 "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ../KernelSU-Next
           git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
-          echo "KSU_EXPECTED_SIZE=0x2e8" >> $GITHUB_ENV
-          echo "KSU_EXPECTED_HASH=d1c5f6a108c60ccdc0545e859b7f1edf6703c2a7dc61abe2291e4a4c6c06a5ae" >> $GITHUB_ENV
-          sed -i 's/KSU_NEXT_MANAGER_SIZE := 0x3e6/KSU_NEXT_MANAGER_SIZE := 0x2e8/g' ../KernelSU-Next/kernel/Kbuild
-          sed -i 's/KSU_NEXT_MANAGER_HASH := 79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7/KSU_NEXT_MANAGER_HASH := d1c5f6a108c60ccdc0545e859b7f1edf6703c2a7dc61abe2291e4a4c6c06a5ae/g' ../KernelSU-Next/kernel/Kbuild
-          grep -n "KSU_NEXT_MANAGER_" ../KernelSU-Next/kernel/Kbuild        
+          sed -i 's/KSU_NEXT_EXPECTED_SIZE := 0x3e6/KSU_NEXT_EXPECTED_SIZE := 0x2e8/g' ../KernelSU-Next/kernel/Makefile
+          sed -i 's/KSU_NEXT_EXPECTED_HASH := 79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7/KSU_NEXT_EXPECTED_HASH := d1c5f6a108c60ccdc0545e859b7f1edf6703c2a7dc61abe2291e4a4c6c06a5ae/g' ../KernelSU-Next/kernel/Makefile
+          grep -n "KSU_NEXT_EXPECTED_" ../KernelSU-Next/kernel/Makefile
           
           cp ../susfs4ksu/ksu_module_susfs/tools/ksu_susfs_arm64 ../ksu_susfs_v155 || true
 
