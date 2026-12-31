@@ -7,12 +7,9 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check next-susfs & next-non-gki-susfs
+      - name: Check legacy-susfs Makefile & SUSFS Version
         run: |
           GH="github.com"
-          for br in next-susfs next-non-gki-susfs legacy-susfs; do
-            echo "=== BRANCH: $br ==="
-            git clone --depth=1 -b "$br" "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" "ksu-$br"
-            ls "ksu-$br/kernel/supercalls.c" "ksu-$br/kernel/Kbuild" "ksu-$br/kernel/Makefile" 2>/dev/null || true
-            grep -rnE "MANAGER_SIZE|EXPECTED_SIZE|SUSFS_VERSION|CMD_SUSFS" "ksu-$br/kernel/" | head -n 15
-          done
+          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
+          grep -rnE "EXPECTED|MANAGER_SIZE|MANAGER_HASH|0x3e6|79e59011|SUSFS" ksu/kernel/Makefile
+          sed -n '760,785p' ksu/kernel/supercalls.c
