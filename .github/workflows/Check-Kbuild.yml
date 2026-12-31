@@ -7,11 +7,9 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check WildKernels Next SUSFS Patch
+      - name: Check KSU-Legacy Branches & WildKernels SUSFS
         run: |
           GH="github.com"
-          git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
+          git ls-remote --heads "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git"
           git clone --depth=1 "https://${GH}/WildKernels/kernel_patches.git" wk
-          ls -la wk/next/ wk/next/susfs_fix_patches/ || true
-          cd ksu
-          patch -p1 --dry-run < ../wk/next/10_enable_susfs_for_ksu.patch || true
+          find wk/next/susfs_fix_patches/ -maxdepth 2 -type f | sort
