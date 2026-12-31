@@ -198,8 +198,14 @@ jobs:
           echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> $GITHUB_ENV
 
       - name: Build Matching Manager APK (33337)
-        working-directory: KernelSU-Next/manager
-        run: ./gradlew assembleRelease
+        working-directory: KernelSU-Next
+        run: |
+          ls -la
+          if [ -f "manager/gradlew" ]; then
+            cd manager && ./gradlew assembleRelease
+          else
+            ./gradlew :manager:assembleRelease
+          fi
 
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
@@ -209,3 +215,4 @@ jobs:
             MerlinX-LOS24-KSUNext-SUSFS.zip
             ksu_susfs_v155
             KernelSU-Next/manager/app/build/outputs/apk/release/*.apk
+            KernelSU-Next/manager/build/outputs/apk/release/*.apk
