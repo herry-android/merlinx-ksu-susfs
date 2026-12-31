@@ -1,0 +1,52 @@
+name: Build Legacy Manager APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-manager:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Clone KernelSU-Next-Legacy (stable)
+        run: |
+          GH="github.com"
+          git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK & NDK
+        run: |
+          sudo mkdir -p /usr/local/lib/android/sdk/cmdline-tools
+          sudo chown -R $USER:$USER /usr/local/lib/android
+          DL="dl.""google.com"
+          wget -q "https://${DL}/android/repository/commandlinetools-linux-12266719_latest.zip" -O /tmp/cmdtools.zip
+          unzip -q /tmp/cmdtools.zip -d /usr/local/lib/android/sdk/cmdline-tools
+          mv /usr/local/lib/android/sdk/cmdline-tools/cmdline-tools /usr/local/lib/android/sdk/cmdline-tools/latest
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null
+          /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/27.2.12479018" >> $GITHUB_ENV
+
+      - name: Build libksud.so (arm64-v8a & x86_64)
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk
+          mkdir -p ksu/manager/app/src/main/jniLibs/arm64-v8a
+          mkdir -p ksu/manager/app/src/main/jniLibs/x86_64
+          cd ksu/userspace/ksud
+          cargo ndk -t arm64-v8a -t x86_64 -o ../../manager/app/src/main/jniLibs build --release
+
+      - name: Build Manager Release APK
+        working-directory: ksu/manager
+        run: ./gradlew clean assembleRelease
+
+      - name: Upload Legacy Manager APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KernelSU-Next-Legacy-Manager
+          path: ksu/manager/app/build/outputs/apk/release/*.apk
