@@ -7,10 +7,12 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check susfs_is_sus_su_hooks_enabled
+      - name: Compare stable vs next-susfs_v1.5.5-v1.5.7
         run: |
           GH="github.com"
-          GL="gitlab.com"
-          git clone --depth=1 -b next-susfs_v1.5.5-v1.5.7 "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
-          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs
-          grep -rnC 5 "susfs_is_sus_su_hooks_enabled" susfs/kernel_patches/fs/susfs.c ksu/kernel/sucompat.c
+          git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-stable
+          git clone --depth=1 -b next-susfs_v1.5.5-v1.5.7 "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-susfs
+          ls ksu-stable/kernel/
+          echo "=== DIFF ==="
+          ls ksu-susfs/kernel/
+          grep -rnE "0xdeadbeef|CMD_SUSFS|susfs_try_umount|susfs_is_current_ksu_domain" ksu-susfs/kernel/ | head -n 40
