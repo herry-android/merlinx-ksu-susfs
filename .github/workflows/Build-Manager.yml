@@ -39,8 +39,10 @@ jobs:
           mkdir -p ksu/manager/app/src/main/jniLibs/arm64-v8a
           mkdir -p ksu/manager/app/src/main/jniLibs/x86_64
           cd ksu/userspace/ksud
-          cargo ndk -t arm64-v8a -t x86_64 -o ../../manager/app/src/main/jniLibs build --release
-
+          cargo ndk -t arm64-v8a -t x86_64 build --release
+          cp target/aarch64-linux-android/release/ksud ../../manager/app/src/main/jniLibs/arm64-v8a/libksud.so
+          cp target/x86_64-linux-android/release/ksud ../../manager/app/src/main/jniLibs/x86_64/libksud.so
+      
       - name: Build Manager Release APK
         working-directory: ksu/manager
         run: ./gradlew clean assembleRelease
