@@ -25,5 +25,3 @@ jobs:
                   if f in line and "(" in line and not line.strip().startswith("//") and not line.strip().endswith(";"):
                       print("".join(c[max(0, i-2):min(len(c), i+22)]))
           EOF
-
-
