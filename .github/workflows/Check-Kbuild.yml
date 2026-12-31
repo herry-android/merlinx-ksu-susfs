@@ -7,9 +7,13 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Print Kbuild & Signature Lines
+      - name: Check SUSFS Patch & supercalls.c
         run: |
           GH="github.com"
+          GL="gitlab.com"
           git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
-          grep -rnE "EXPECTED|SIGN|check_v2_signature" ksu/kernel/ || true
-          cat ksu/kernel/Kbuild || true
+          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs
+          ls -la susfs/kernel_patches/ susfs/kernel_patches/KernelSU/
+          grep -n "SUSFS_VERSION" susfs/kernel_patches/include/linux/susfs.h || true
+          cd ksu
+          patch -p1 --dry-run < ../susfs/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch || true
