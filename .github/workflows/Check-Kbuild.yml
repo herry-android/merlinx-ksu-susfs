@@ -7,12 +7,12 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Compare stable vs next-susfs_v1.5.5-v1.5.7
+      - name: Check next-susfs & next-non-gki-susfs
         run: |
           GH="github.com"
-          git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-stable
-          git clone --depth=1 -b next-susfs_v1.5.5-v1.5.7 "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-susfs
-          ls ksu-stable/kernel/
-          echo "=== DIFF ==="
-          ls ksu-susfs/kernel/
-          grep -rnE "0xdeadbeef|CMD_SUSFS|susfs_try_umount|susfs_is_current_ksu_domain" ksu-susfs/kernel/ | head -n 40
+          for br in next-susfs next-non-gki-susfs legacy-susfs; do
+            echo "=== BRANCH: $br ==="
+            git clone --depth=1 -b "$br" "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" "ksu-$br"
+            ls "ksu-$br/kernel/supercalls.c" "ksu-$br/kernel/Kbuild" "ksu-$br/kernel/Makefile" 2>/dev/null || true
+            grep -rnE "MANAGER_SIZE|EXPECTED_SIZE|SUSFS_VERSION|CMD_SUSFS" "ksu-$br/kernel/" | head -n 15
+          done
