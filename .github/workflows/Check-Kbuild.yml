@@ -7,8 +7,10 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Print Makefile Signature Lines
+      - name: Check susfs_is_sus_su_hooks_enabled
         run: |
           GH="github.com"
+          GL="gitlab.com"
           git clone --depth=1 -b next-susfs_v1.5.5-v1.5.7 "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
-          grep -rnE "EXPECTED|MANAGER_SIZE|MANAGER_HASH|0x3e6|79e59011" ksu/kernel/ || true
+          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs
+          grep -rnC 5 "susfs_is_sus_su_hooks_enabled" susfs/kernel_patches/fs/susfs.c ksu/kernel/sucompat.c
