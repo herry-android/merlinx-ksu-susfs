@@ -7,19 +7,23 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check 4.19 Patch Symbols vs 8a749f02 (v2.0.0)
+      - name: Print Exact 6 Helper Definitions From susfs419
         run: |
           GL="gitlab.com"
           git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs419
-          git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs2
-          git -C susfs2 checkout 8a749f02
           python3 - << 'EOF'
-          import re
-          h200 = open("susfs2/kernel_patches/include/linux/susfs.h").read() + open("susfs2/kernel_patches/include/linux/susfs_def.h").read()
-          c200 = open("susfs2/kernel_patches/fs/susfs.c").read()
-          p419 = open("susfs419/kernel_patches/50_add_susfs_in_kernel-4.19.patch").read()
-          called_419 = set(re.findall(r'\b(susfs_[a-zA-Z0-9_]+)\s*\(', p419))
-          print("Missing from 4.19 patch:", [f for f in sorted(called_419) if f not in c200 and f not in h200])
+          funcs = ['susfs_is_current_zygote_domain', 'susfs_is_mnt_devname_ksu', 'susfs_mnt_alloc_id', 'susfs_run_try_umount_for_current_mnt_ns', 'susfs_sus_ino_for_filldir64', 'susfs_try_umount_all']
+          c = open("susfs419/kernel_patches/fs/susfs.c").readlines()
+          h = open("susfs419/kernel_patches/include/linux/susfs.h").readlines()
+          for f in funcs:
+              print(f"=== HEADER: {f} ===")
+              for line in h:
+                  if f in line:
+                      print(line.rstrip())
+              print(f"=== C DEF: {f} ===")
+              for i, line in enumerate(c):
+                  if f in line and "(" in line and not line.strip().startswith("//") and not line.strip().endswith(";"):
+                      print("".join(c[max(0, i-2):min(len(c), i+22)]))
           EOF
 
 
