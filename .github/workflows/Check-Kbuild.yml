@@ -7,9 +7,9 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Print v2.0.0 sus_path Functions
+      - name: Print LH_SUS_PATH Struct in 8a749f02
         run: |
           GL="gitlab.com"
           git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs2
           git -C susfs2 checkout 8a749f02
-          grep -rnE "sus_path|filldir" susfs2/kernel_patches/include/linux/susfs.h
+          sed -n '35,85p' susfs2/kernel_patches/fs/susfs.c
