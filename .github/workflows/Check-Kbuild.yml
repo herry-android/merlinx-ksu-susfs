@@ -7,9 +7,7 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check legacy-susfs Makefile & SUSFS Version
+      - name: Check simonpunk/susfs4ksu Branches
         run: |
-          GH="github.com"
-          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
-          grep -rnE "EXPECTED|MANAGER_SIZE|MANAGER_HASH|0x3e6|79e59011|SUSFS" ksu/kernel/Makefile
-          sed -n '760,785p' ksu/kernel/supercalls.c
+          GL="gitlab.com"
+          git ls-remote --heads "https://${GL}/simonpunk/susfs4ksu.git"
