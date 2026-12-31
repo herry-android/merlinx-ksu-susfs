@@ -7,21 +7,9 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Print Exact 6 Helper Definitions From susfs419
+      - name: Check SUS_PATH_HLIST in 8a749f02 (v2.0.0)
         run: |
           GL="gitlab.com"
-          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs419
-          python3 - << 'EOF'
-          funcs = ['susfs_is_current_zygote_domain', 'susfs_is_mnt_devname_ksu', 'susfs_mnt_alloc_id', 'susfs_run_try_umount_for_current_mnt_ns', 'susfs_sus_ino_for_filldir64', 'susfs_try_umount_all']
-          c = open("susfs419/kernel_patches/fs/susfs.c").readlines()
-          h = open("susfs419/kernel_patches/include/linux/susfs.h").readlines()
-          for f in funcs:
-              print(f"=== HEADER: {f} ===")
-              for line in h:
-                  if f in line:
-                      print(line.rstrip())
-              print(f"=== C DEF: {f} ===")
-              for i, line in enumerate(c):
-                  if f in line and "(" in line and not line.strip().startswith("//") and not line.strip().endswith(";"):
-                      print("".join(c[max(0, i-2):min(len(c), i+22)]))
-          EOF
+          git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs2
+          git -C susfs2 checkout 8a749f02
+          grep -rnC 6 "SUS_PATH_HLIST" susfs2/kernel_patches/fs/susfs.c susfs2/kernel_patches/include/linux/susfs.h | head -n 30
