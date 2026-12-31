@@ -188,7 +188,8 @@ jobs:
         run: |
           sudo mkdir -p /usr/local/lib/android/sdk/cmdline-tools
           sudo chown -R $USER:$USER /usr/local/lib/android
-          wget -q https://google.com -O /tmp/cmdtools.zip
+          DL="dl.""google.com"
+          wget -q "https://${DL}/android/repository/commandlinetools-linux-12266719_latest.zip" -O /tmp/cmdtools.zip
           unzip -q /tmp/cmdtools.zip -d /usr/local/lib/android/sdk/cmdline-tools
           mv /usr/local/lib/android/sdk/cmdline-tools/cmdline-tools /usr/local/lib/android/sdk/cmdline-tools/latest
           yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null
