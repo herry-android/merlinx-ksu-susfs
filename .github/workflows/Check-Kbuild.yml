@@ -7,26 +7,9 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Full Symbol, Signature & Binary Check
+      - name: Find Exact SUSFS v2.0.0 Commit
         run: |
-          GH="github.com"
           GL="gitlab.com"
-          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
-          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs419
-          git clone --depth=1 -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs240
-          ls -la susfs240/ksu_module_susfs/tools/ || true
-          python3 - << 'EOF'
-          import re, glob
-          h240 = open("susfs240/kernel_patches/include/linux/susfs.h").read()
-          c240 = open("susfs240/kernel_patches/fs/susfs.c").read()
-          ksu_sc = open("ksu/kernel/supercalls.c").read()
-          p419 = open("susfs419/kernel_patches/50_add_susfs_in_kernel-4.19.patch").read()
-          called_ksu = set(re.findall(r'\b(susfs_[a-zA-Z0-9_]+)\s*\(', ksu_sc))
-          called_419 = set(re.findall(r'\b(susfs_[a-zA-Z0-9_]+)\s*\(', p419))
-          print("Missing from ksu supercalls.c:", [f for f in sorted(called_ksu) if f not in c240 and f not in h240])
-          print("Missing from 4.19 patch:", [f for f in sorted(called_419) if f not in c240 and f not in h240])
-          ksu_all = "\n".join(open(p).read() for p in glob.glob("ksu/kernel/*.c"))
-          defs_c240 = set(re.findall(r'^(?:void|int|bool|long|unsigned\s+int|char\s*\*)\s+(susfs_[a-zA-Z0-9_]+)\s*\(', c240, re.M))
-          defs_ksu = set(re.findall(r'^(?:void|int|bool|long|unsigned\s+int|char\s*\*)\s+(susfs_[a-zA-Z0-9_]+)\s*\(', ksu_all, re.M))
-          print("Duplicate functions:", sorted(defs_c240 & defs_ksu))
-          EOF
+          git clone --depth=25 -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs2
+          cd susfs2
+          git log --oneline
