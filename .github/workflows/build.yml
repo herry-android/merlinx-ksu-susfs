@@ -37,6 +37,9 @@ jobs:
           GL="gitlab.com"
           git clone --depth=1 -b legacy "https://${GH}/KernelSU-Next/KernelSU-Next.git" ../KernelSU-Next
           git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
+          echo "KSU_EXPECTED_SIZE=0x2e8" >> $GITHUB_ENV
+          echo "KSU_EXPECTED_HASH=d1c5f6a108c60ccdc0545e859b7f1edf6703c2a7dc61abe2291e4a4c6c06a5ae" >> $GITHUB_ENV
+          sed -i 's/0x033b/0x2e8/g; s/0x33b/0x2e8/g' ../KernelSU-Next/kernel/Kbuild ../KernelSU-Next/kernel/Makefile 2>/dev/null || true
           
           cp ../susfs4ksu/ksu_module_susfs/tools/ksu_susfs_arm64 ../ksu_susfs_v155 || true
 
