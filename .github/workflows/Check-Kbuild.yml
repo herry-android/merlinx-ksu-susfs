@@ -7,8 +7,8 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check next-susfs_v1.5.5-v1.5.7 Branch
+      - name: Print Makefile Signature Lines
         run: |
           GH="github.com"
           git clone --depth=1 -b next-susfs_v1.5.5-v1.5.7 "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
-          grep -rnE "KSU_NEXT_MANAGER_|susfs" ksu/kernel/Kbuild ksu/kernel/Makefile || true
+          grep -rnE "EXPECTED|MANAGER_SIZE|MANAGER_HASH|0x3e6|79e59011" ksu/kernel/ || true
