@@ -26,3 +26,4 @@ jobs:
           defs_ksu = set(re.findall(r'^(?:void|int|bool|long|unsigned\s+int|char\s*\*)\s+(susfs_[a-zA-Z0-9_]+)\s*\(', ksu_all, re.M))
           print("Duplicate functions:", sorted(defs_c200 & defs_ksu))
           EOF
+
