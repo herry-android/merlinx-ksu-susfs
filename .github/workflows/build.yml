@@ -35,12 +35,14 @@ jobs:
         run: |
           GH="github.com"
           GL="gitlab.com"
-          git clone --depth=1 -b next-susfs_v1.5.5-v1.5.7 "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ../KernelSU-Next
-          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
-          sed -i 's/KSU_NEXT_EXPECTED_SIZE := 0x3e6/KSU_NEXT_EXPECTED_SIZE := 0x2e8/g' ../KernelSU-Next/kernel/Makefile
-          sed -i 's/KSU_NEXT_EXPECTED_HASH := 79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7/KSU_NEXT_EXPECTED_HASH := d1c5f6a108c60ccdc0545e859b7f1edf6703c2a7dc61abe2291e4a4c6c06a5ae/g' ../KernelSU-Next/kernel/Makefile
-          grep -n "KSU_NEXT_EXPECTED_" ../KernelSU-Next/kernel/Makefile
-          cp ../susfs4ksu/ksu_module_susfs/tools/ksu_susfs_arm64 ../ksu_susfs_v155 || true
+          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ../KernelSU-Next
+          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs419
+          git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
+          git -C ../susfs4ksu checkout 8a749f02
+
+          sed -i 's/KSU_NEXT_MANAGER_SIZE := 0x3e6/KSU_NEXT_MANAGER_SIZE := 0x2e8/g' ../KernelSU-Next/kernel/Makefile
+          sed -i 's/KSU_NEXT_MANAGER_HASH := 79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7/KSU_NEXT_MANAGER_HASH := d1c5f6a108c60ccdc0545e859b7f1edf6703c2a7dc61abe2291e4a4c6c06a5ae/g' ../KernelSU-Next/kernel/Makefile
+          grep -n "KSU_NEXT_MANAGER_" ../KernelSU-Next/kernel/Makefile
 
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
           echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
@@ -48,9 +50,16 @@ jobs:
 
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
-          sed -i 's/bool susfs_is_sus_su_hooks_enabled __read_mostly = false;/extern bool susfs_is_sus_su_hooks_enabled;/g' fs/susfs.c
 
-          PATCH_419=$(ls ../susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19*.patch | head -n 1)
+          cat << 'EOF' >> include/linux/susfs.h
+          int susfs_sus_ino_for_filldir64(unsigned long ino);
+          EOF
+
+          cat << 'EOF' >> fs/susfs.c
+          int susfs_sus_ino_for_filldir64(unsigned long ino) { return 0; }
+          EOF
+
+          PATCH_419=$(ls ../susfs419/kernel_patches/50_add_susfs_in_kernel-4.19*.patch | head -n 1)
           patch -p1 --fuzz=3 < "$PATCH_419" || true
           rm -f fs/namespace.c.rej
 
@@ -67,7 +76,7 @@ jobs:
           s = s.replace(old2, new2, 1)
           open("fs/namespace.c", "w").write(s)
           PYEOF
-                                                                                                                                                           
+                                                                                                                                                                 
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
