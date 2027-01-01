@@ -43,6 +43,7 @@ jobs:
           sed -i 's/KSU_NEXT_MANAGER_SIZE := 0x3e6/KSU_NEXT_MANAGER_SIZE := 0x2e8/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/KSU_NEXT_MANAGER_HASH := 79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7/KSU_NEXT_MANAGER_HASH := d1c5f6a108c60ccdc0545e859b7f1edf6703c2a7dc61abe2291e4a4c6c06a5ae/g' ../KernelSU-Next/kernel/Makefile
           sed -i '/extern void susfs_try_umount(uid_t uid);/d' ../KernelSU-Next/kernel/setuid_hook.c
+          sed -i 's/susfs_try_umount(new_uid);/susfs_try_umount();/g' ../KernelSU-Next/kernel/setuid_hook.c
           grep -n "KSU_NEXT_MANAGER_" ../KernelSU-Next/kernel/Makefile
 
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
@@ -65,8 +66,9 @@ jobs:
           sed -i 's/->i_state & INODE_STATE_SUS_PATH/->i_mapping->flags \& BIT_SUS_PATH/g' ../susfs_419_v200.patch
           sed -i 's/->i_state & INODE_STATE_SUS_KSTAT/->i_mapping->flags \& BIT_SUS_KSTAT/g' ../susfs_419_v200.patch
           sed -i 's/->i_state & INODE_STATE_SUS_MOUNT/->i_mapping->flags \& BIT_SUS_MOUNT/g' ../susfs_419_v200.patch
+          sed -i 's/->i_state & INODE_STATE_OPEN_REDIRECT/->i_mapping->flags \& BIT_OPEN_REDIRECT/g' ../susfs_419_v200.patch
           sed -i 's/DEFAULT_SUS_MNT_ID/DEFAULT_KSU_MNT_ID/g' ../susfs_419_v200.patch
-
+      
           patch -p1 --fuzz=3 < ../susfs_419_v200.patch || true
           rm -f fs/namespace.c.rej
 
