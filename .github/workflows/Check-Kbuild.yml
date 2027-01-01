@@ -7,11 +7,9 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check ksud.c packages.list Watcher & Makefile Hash
+      - name: Verify pkg_observer.c & ksu_observer_init Call Sites
         run: |
           GH="github.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          echo "=== Makefile Manager Hash ==="
-          grep -rn -C 5 "EXPECTED_MANAGER" KernelSU-Next/kernel/ || true
-          echo "=== ksud.c Watcher ==="
-          grep -rn -C 25 "packages.list\|ksu_ksud_init\|track_throne" KernelSU-Next/kernel/ksud.c || true
+          grep -rn "ksu_observer_init\|track_throne" KernelSU-Next/kernel/ || true
+          cat KernelSU-Next/kernel/pkg_observer.c || true
