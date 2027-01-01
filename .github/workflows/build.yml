@@ -60,6 +60,9 @@ jobs:
 
           cat << 'EOF' >> fs/susfs.c
           int susfs_sus_ino_for_filldir64(unsigned long ino) { return 0; }
+          void susfs_try_umount_all(uid_t uid) { susfs_try_umount(); }
+          bool susfs_is_avc_log_spoofing_enabled = false;
+          void susfs_reorder_mnt_id(void) {}
           EOF
 
           cp ../susfs419/kernel_patches/50_add_susfs_in_kernel-4.19.patch ../susfs_419_v200.patch
