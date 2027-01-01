@@ -45,6 +45,7 @@ jobs:
           sed -i '/extern void susfs_try_umount(uid_t uid);/d' ../KernelSU-Next/kernel/setuid_hook.c
           sed -i 's/susfs_try_umount(new_uid);/susfs_try_umount();/g' ../KernelSU-Next/kernel/setuid_hook.c
           sed -i 's/mm->mmap_sem/mm->mmap_lock/g' ../KernelSU-Next/kernel/util.c
+          sed -i 's/if (v3_signing_exist || v3_1_signing_exist)/if (false)/g' ../KernelSU-Next/kernel/apk_sign.c
           grep -n "KSU_NEXT_MANAGER_" ../KernelSU-Next/kernel/Makefile
 
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
@@ -53,6 +54,7 @@ jobs:
 
           cp ../susfs4ksu/kernel_patches/fs/* fs/
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
+          (cd ../susfs4ksu/ksu_module_susfs && zip -r9 "$GITHUB_WORKSPACE/susfs4ksu-module-v2.0.0.zip" .)
 
           cat << 'EOF' >> include/linux/susfs.h
           int susfs_sus_ino_for_filldir64(unsigned long ino);
@@ -191,4 +193,4 @@ jobs:
           name: MerlinX-LOS24-KSUNext-SUSFS
           path: |
             MerlinX-LOS24-KSUNext-SUSFS.zip
-            ksu_susfs_v155
+            susfs4ksu-module-v2.0.0.zip
