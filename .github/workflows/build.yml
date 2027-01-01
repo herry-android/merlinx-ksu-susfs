@@ -59,12 +59,7 @@ jobs:
           cp ../susfs4ksu/kernel_patches/include/linux/* include/linux/
           (cd ../susfs4ksu/ksu_module_susfs && zip -r9 "$GITHUB_WORKSPACE/susfs4ksu-module-v2.0.0.zip" .)
 
-          cat << 'EOF' >> include/linux/susfs_def.h
-          #include <linux/cred.h>
-          #ifndef BIT_SUS_KSTAT
-          #define BIT_SUS_KSTAT AS_FLAGS_SUS_KSTAT
-          #endif
-          EOF
+          sed -i '/#include <linux\/string.h>/a #include <linux/cred.h>\n#define BIT_SUS_PATH BIT_ULL(AS_FLAGS_SUS_PATH)\n#define BIT_SUS_MOUNT BIT_ULL(AS_FLAGS_SUS_MOUNT)\n#define BIT_SUS_KSTAT BIT_ULL(AS_FLAGS_SUS_KSTAT)\n#define BIT_OPEN_REDIRECT BIT_ULL(AS_FLAGS_OPEN_REDIRECT)\n#define BIT_SUS_MAP BIT_ULL(AS_FLAGS_SUS_MAP)' include/linux/susfs_def.h
 
           cat << 'EOF' >> include/linux/susfs.h
           int susfs_sus_ino_for_filldir64(unsigned long ino);
