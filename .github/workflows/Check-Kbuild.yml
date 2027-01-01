@@ -7,9 +7,12 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check ksud.c in legacy-susfs
+      - name: Diff supercalls.c (Top 160 Lines) & Makefile in stable vs legacy-susfs
         run: |
           GH="github.com"
+          git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-stable
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
-          grep -rn "SUSFS" ksu-legacy/kernel/ksud.c || echo "NO_SUSFS_GUARD_IN_KSUD"
-          tail -n 35 ksu-legacy/kernel/ksud.c
+          echo "=== DIFF supercalls.c 1-160 ==="
+          diff -u <(sed -n '1,160p' ksu-stable/kernel/supercalls.c) <(sed -n '1,160p' ksu-legacy/kernel/supercalls.c) || true
+          echo "=== DIFF ksu.h ==="
+          diff -u ksu-stable/kernel/ksu.h ksu-legacy/kernel/ksu.h || true
