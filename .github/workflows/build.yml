@@ -33,15 +33,6 @@ jobs:
       - name: Integrate KernelSU-Next and SUSFS (4.19)
         working-directory: kernel
         run: |
-          GH="github.com"
-          GL="gitlab.com"
-          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ../KernelSU-Next
-          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs419
-          git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" ../susfs4ksu
-          git -C ../susfs4ksu checkout 8a749f02
-
-          sed -i 's/KSU_NEXT_MANAGER_SIZE := 0x3e6/KSU_NEXT_MANAGER_SIZE := 0x2e8/g' ../KernelSU-Next/kernel/Makefile
-          sed -i 's/KSU_NEXT_MANAGER_HASH := 79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7/KSU_NEXT_MANAGER_HASH := d1c5f6a108c60ccdc0545e859b7f1edf6703c2a7dc61abe2291e4a4c6c06a5ae/g' ../KernelSU-Next/kernel/Makefile
           sed -i '/extern void susfs_try_umount(uid_t uid);/d' ../KernelSU-Next/kernel/setuid_hook.c
           sed -i 's/susfs_try_umount(new_uid);/susfs_try_umount();/g' ../KernelSU-Next/kernel/setuid_hook.c
           sed -i 's/mm->mmap_sem/mm->mmap_lock/g' ../KernelSU-Next/kernel/util.c
@@ -49,7 +40,8 @@ jobs:
           sed -i 's/ccflags-y += -DKSU_VERSION=0/ccflags-y += -DKSU_VERSION=30001/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/ccflags-y += -DKSU_VERSION_TAG=\\"v0.0.0\\"/ccflags-y += -DKSU_VERSION_TAG=\\"v3.1.0\\"/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/ksu_ksud_init();/ksu_ksud_init();\n#endif\n#if 0/g' ../KernelSU-Next/kernel/ksu.c
-          grep -n "KSU_NEXT_MANAGER_" ../KernelSU-Next/kernel/Makefile
+          sed -i 's/#ifndef KSU_KPROBES_HOOK/#if 1/g' ../KernelSU-Next/kernel/lsm_hooks.c
+          sed -i 's/LSM_HOOK_INIT(bprm_check_security, ksu_bprm_check),/#ifndef KSU_KPROBES_HOOK\n\tLSM_HOOK_INIT(bprm_check_security, ksu_bprm_check),\n#endif/g' ../KernelSU-Next/kernel/lsm_hooks.c
 
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
           echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
@@ -96,7 +88,7 @@ jobs:
           s = s.replace(old2, new2, 1)
           open("fs/namespace.c", "w").write(s)
           PYEOF
-                                                                                                                                                                       
+                                                                                                                                                                             
       - name: Enable KernelSU and SUSFS Configs
         working-directory: kernel
         run: |
