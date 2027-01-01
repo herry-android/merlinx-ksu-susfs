@@ -7,8 +7,9 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Inspect susfs_def.h Macros
+      - name: Verify susfs4ksu kernel-4.19 Branch
         run: |
           GL="gitlab.com"
-          git clone --depth=1 -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
-          cat susfs4ksu/kernel_patches/include/linux/susfs_def.h
+          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs419
+          grep -rn "SUSFS_VERSION" susfs419/kernel_patches/include/linux/
+          grep -rn "handle_event\|handle_inode_event" susfs419/kernel_patches/fs/susfs.c
