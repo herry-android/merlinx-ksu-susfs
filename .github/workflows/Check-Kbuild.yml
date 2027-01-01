@@ -7,13 +7,19 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check susfs4ksu Branches and v2.0.0 Commit
+      - name: Verify Exact Transformed C Files & Manager Logic
         run: |
-          GL="gitlab.com"
-          git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
-          echo "=== RECENT COMMITS ==="
-          git -C susfs4ksu log -n 8 --oneline
-          echo "=== V2.0.0 COMMIT ==="
-          git -C susfs4ksu log -S 'v2.0.0' -n 3 --oneline -- kernel_patches/include/linux/susfs.h || true
-          echo "=== CURRENT SUSFS_VERSION ==="
-          grep -rn "SUSFS_VERSION" susfs4ksu/kernel_patches/include/linux/ || true
+          GH="github.com"
+          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
+          sed -i 's/if (v3_signing_exist || v3_1_signing_exist)/if (false)/g' KernelSU-Next/kernel/apk_sign.c
+          sed -i 's/ccflags-y += -DKSU_VERSION=0/ccflags-y += -DKSU_VERSION=30001/g' KernelSU-Next/kernel/Makefile
+          sed -i 's/ccflags-y += -DKSU_VERSION_TAG=\\"v0.0.0\\"/ccflags-y += -DKSU_VERSION_TAG=\\"v3.1.0\\"/g' KernelSU-Next/kernel/Makefile
+          sed -i 's/ksu_ksud_init();/ksu_ksud_init();\n#endif\n#if 0/g' KernelSU-Next/kernel/ksu.c
+          sed -i 's/#ifndef KSU_KPROBES_HOOK/#if 1/g' KernelSU-Next/kernel/lsm_hooks.c
+          sed -i 's/LSM_HOOK_INIT(bprm_check_security, ksu_bprm_check),/#ifndef KSU_KPROBES_HOOK\n\tLSM_HOOK_INIT(bprm_check_security, ksu_bprm_check),\n#endif/g' KernelSU-Next/kernel/lsm_hooks.c
+          echo "=== RESULTING lsm_hooks.c ==="
+          cat KernelSU-Next/kernel/lsm_hooks.c
+          echo "=== RESULTING setuid_hook.c (LINES 180-270) ==="
+          sed -n '180,270p' KernelSU-Next/kernel/setuid_hook.c
+          echo "=== RESULTING apk_sign.c ==="
+          cat KernelSU-Next/kernel/apk_sign.c
