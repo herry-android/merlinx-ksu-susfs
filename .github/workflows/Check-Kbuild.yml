@@ -7,9 +7,13 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Print susfs_is_inode_sus_path
+      - name: Check v2.0.0 susfs_def.h & setuid_hook.c
         run: |
+          GH="github.com"
           GL="gitlab.com"
+          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu
           git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs2
           git -C susfs2 checkout 8a749f02
-          grep -rnC 10 "susfs_is_inode_sus_path" susfs2/kernel_patches/fs/susfs.c susfs2/kernel_patches/include/linux/susfs.h
+          cat susfs2/kernel_patches/include/linux/susfs_def.h
+          echo "=== SETUID_HOOK ==="
+          sed -n '225,255p' ksu/kernel/setuid_hook.c
