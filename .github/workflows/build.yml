@@ -48,6 +48,7 @@ jobs:
           sed -i 's/if (v3_signing_exist || v3_1_signing_exist)/if (false)/g' ../KernelSU-Next/kernel/apk_sign.c
           sed -i 's/ccflags-y += -DKSU_VERSION=0/ccflags-y += -DKSU_VERSION=30001/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/ccflags-y += -DKSU_VERSION_TAG=\\"v0.0.0\\"/ccflags-y += -DKSU_VERSION_TAG=\\"v3.1.0\\"/g' ../KernelSU-Next/kernel/Makefile
+          sed -i 's/ksu_ksud_init();/ksu_ksud_init();\n#endif\n#if 0/g' ../KernelSU-Next/kernel/ksu.c
           grep -n "KSU_NEXT_MANAGER_" ../KernelSU-Next/kernel/Makefile
 
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
