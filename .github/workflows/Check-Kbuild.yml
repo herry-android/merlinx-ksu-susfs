@@ -7,12 +7,12 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Compare KSU_NEXT Flag in stable vs legacy-susfs
+      - name: Compare GET_INFO & throne_tracker in stable vs legacy-susfs
         run: |
           GH="github.com"
           git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-stable
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
-          echo "=== STABLE KSU_NEXT ==="
-          grep -rn "KSU_NEXT" ksu-stable/kernel/
-          echo "=== LEGACY KSU_NEXT ==="
-          grep -rn "KSU_NEXT" ksu-legacy/kernel/
+          echo "=== GET_INFO ==="
+          grep -rnC 12 "GET_INFO" ksu-stable/kernel/supercalls.c ksu-legacy/kernel/supercalls.c
+          echo "=== THRONE_TRACKER ==="
+          grep -rnC 6 "is_manager_apk" ksu-stable/kernel/throne_tracker.c ksu-legacy/kernel/throne_tracker.c
