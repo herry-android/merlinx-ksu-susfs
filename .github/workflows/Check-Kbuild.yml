@@ -7,10 +7,11 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Print Home.kt 750-805 & Manager JNI
+      - name: Check setuid_hook.c & lsm_hooks.c in legacy-susfs
         run: |
           GH="github.com"
-          git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-stable
-          sed -n '750,805p' ksu-stable/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/Home.kt
-          echo "=== MANAGER CPP ==="
-          cat ksu-stable/manager/app/src/main/cpp/*.cc ksu-stable/manager/app/src/main/cpp/*.cpp 2>/dev/null || ls -la ksu-stable/manager/app/src/main/cpp/
+          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
+          echo "=== setuid_hook.c ==="
+          tail -n 95 ksu-legacy/kernel/setuid_hook.c
+          echo "=== lsm_hooks.c ==="
+          cat ksu-legacy/kernel/lsm_hooks.c
