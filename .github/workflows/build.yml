@@ -60,6 +60,9 @@ jobs:
           (cd ../susfs4ksu/ksu_module_susfs && zip -r9 "$GITHUB_WORKSPACE/susfs4ksu-module-v2.0.0.zip" .)
 
           cat << 'EOF' >> include/linux/susfs.h
+          #ifndef BIT_SUS_KSTAT
+          #define BIT_SUS_KSTAT AS_FLAGS_SUS_KSTAT
+          #endif
           int susfs_sus_ino_for_filldir64(unsigned long ino);
           EOF
 
