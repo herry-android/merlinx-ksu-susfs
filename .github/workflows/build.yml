@@ -46,6 +46,8 @@ jobs:
           sed -i 's/susfs_try_umount(new_uid);/susfs_try_umount();/g' ../KernelSU-Next/kernel/setuid_hook.c
           sed -i 's/mm->mmap_sem/mm->mmap_lock/g' ../KernelSU-Next/kernel/util.c
           sed -i 's/if (v3_signing_exist || v3_1_signing_exist)/if (false)/g' ../KernelSU-Next/kernel/apk_sign.c
+          sed -i 's/ccflags-y += -DKSU_VERSION=0/ccflags-y += -DKSU_VERSION=30001/g' ../KernelSU-Next/kernel/Makefile
+          sed -i 's/ccflags-y += -DKSU_VERSION_TAG=\\"v0.0.0\\"/ccflags-y += -DKSU_VERSION_TAG=\\"v3.1.0\\"/g' ../KernelSU-Next/kernel/Makefile
           grep -n "KSU_NEXT_MANAGER_" ../KernelSU-Next/kernel/Makefile
 
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
