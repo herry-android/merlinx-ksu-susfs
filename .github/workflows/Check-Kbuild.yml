@@ -7,9 +7,13 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Verify susfs4ksu kernel-4.19 Branch
+      - name: Check susfs4ksu Branches and v2.0.0 Commit
         run: |
           GL="gitlab.com"
-          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs419
-          grep -rn "SUSFS_VERSION" susfs419/kernel_patches/include/linux/
-          grep -rn "handle_event\|handle_inode_event" susfs419/kernel_patches/fs/susfs.c
+          git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
+          echo "=== RECENT COMMITS ==="
+          git -C susfs4ksu log -n 8 --oneline
+          echo "=== V2.0.0 COMMIT ==="
+          git -C susfs4ksu log -S 'v2.0.0' -n 3 --oneline -- kernel_patches/include/linux/susfs.h || true
+          echo "=== CURRENT SUSFS_VERSION ==="
+          grep -rn "SUSFS_VERSION" susfs4ksu/kernel_patches/include/linux/ || true
