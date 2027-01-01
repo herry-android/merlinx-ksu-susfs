@@ -11,15 +11,11 @@ jobs:
         run: |
           GH="github.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          echo "=== 1. ksu.c ==="
-          cat KernelSU-Next/kernel/ksu.c
-          echo "=== 2. manager.c & manager.h ==="
-          cat KernelSU-Next/kernel/manager.h
-          cat KernelSU-Next/kernel/manager.c
-          echo "=== 3. throne_tracker.c ==="
-          cat KernelSU-Next/kernel/throne_tracker.c
-          echo "=== 4. susfs_zygote_sid USAGE ==="
+          echo "=== 1. throne_tracker.c ==="
+          cat KernelSU-Next/kernel/throne_tracker.c || true
+          echo "=== 2. susfs_zygote_sid USAGE ==="
           grep -rn "susfs_zygote_sid\|susfs_set_zygote_sid" KernelSU-Next/kernel/ || true
-          echo "=== 5. supercalls.h & KSU_IOCTL_GET_INFO ==="
-          cat KernelSU-Next/kernel/supercalls.h
-          grep -rn -A 25 "KSU_IOCTL_GET_INFO" KernelSU-Next/kernel/supercalls.c || true
+          echo "=== 3. supercalls.h ==="
+          cat KernelSU-Next/kernel/supercalls.h || true
+          echo "=== 4. supercalls.c (KSU_IOCTL_GET_INFO & install_fd) ==="
+          grep -rn -A 35 "KSU_IOCTL_GET_INFO\|ksu_install_fd" KernelSU-Next/kernel/supercalls.c || true
