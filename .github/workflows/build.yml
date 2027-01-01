@@ -30,6 +30,14 @@ jobs:
           tar -xzf clang.tar.gz -C clang
           rm clang.tar.gz
 
+      - name: Clone KernelSU-Next and SUSFS Repositories
+        run: |
+          GH="github.com"
+          GL="gitlab.com"
+          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
+          git clone --depth=1 -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
+          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs419
+
       - name: Integrate KernelSU-Next and SUSFS (4.19)        
         run: |
           cd kernel
