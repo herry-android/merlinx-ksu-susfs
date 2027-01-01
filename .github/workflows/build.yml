@@ -44,6 +44,7 @@ jobs:
           sed -i 's/KSU_NEXT_MANAGER_HASH := 79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7/KSU_NEXT_MANAGER_HASH := d1c5f6a108c60ccdc0545e859b7f1edf6703c2a7dc61abe2291e4a4c6c06a5ae/g' ../KernelSU-Next/kernel/Makefile
           sed -i '/extern void susfs_try_umount(uid_t uid);/d' ../KernelSU-Next/kernel/setuid_hook.c
           sed -i 's/susfs_try_umount(new_uid);/susfs_try_umount();/g' ../KernelSU-Next/kernel/setuid_hook.c
+          sed -i 's/mm->mmap_sem/mm->mmap_lock/g' ../KernelSU-Next/kernel/util.c
           grep -n "KSU_NEXT_MANAGER_" ../KernelSU-Next/kernel/Makefile
 
           ln -sf "$GITHUB_WORKSPACE/KernelSU-Next/kernel" drivers/kernelsu
@@ -68,7 +69,9 @@ jobs:
           sed -i 's/->i_state & INODE_STATE_SUS_MOUNT/->i_mapping->flags \& BIT_SUS_MOUNT/g' ../susfs_419_v200.patch
           sed -i 's/->i_state & INODE_STATE_OPEN_REDIRECT/->i_mapping->flags \& BIT_OPEN_REDIRECT/g' ../susfs_419_v200.patch
           sed -i 's/DEFAULT_SUS_MNT_ID/DEFAULT_KSU_MNT_ID/g' ../susfs_419_v200.patch
-      
+          sed -i 's/DEFAULT_KSU_MNT_ID_FOR_KSU_PROC_UNSHARE/DEFAULT_KSU_MNT_ID/g' ../susfs_419_v200.patch
+          sed -i 's/DEFAULT_SUS_MNT_GROUP_ID/DEFAULT_KSU_MNT_GROUP_ID/g' ../susfs_419_v200.patch
+
           patch -p1 --fuzz=3 < ../susfs_419_v200.patch || true
           rm -f fs/namespace.c.rej
 
@@ -80,7 +83,7 @@ jobs:
           s = s.replace(old1, new1, 1)
 
           old2 = '\tstruct super_block *sb = old->mnt.mnt_sb;\n\tstruct mount *mnt;\n\tint err;\n\n\tmnt = alloc_vfsmnt(old->mnt_devname);'
-          new2 = '\tstruct super_block *sb = old->mnt.mnt_sb;\n\tstruct mount *mnt;\n\tint err;\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tbool is_current_ksu_domain = susfs_is_current_ksu_domain();\n\tbool is_current_zygote_domain = susfs_is_current_zygote_domain();\n\tif (unlikely(is_current_ksu_domain)) {\n\t\tif (!(flag & CL_COPY_MNT_NS)) {\n\t\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\t\tgoto bypass_orig_flow;\n\t\t}\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, old->mnt_id);\n\t\tif (mnt) {\n\t\t\tmnt->mnt.susfs_mnt_id_backup = DEFAULT_SUS_MNT_ID_FOR_KSU_PROC_UNSHARE;\n\t\t}\n\t\tgoto bypass_orig_flow;\n\t}\n\tif (likely(is_current_zygote_domain) && (old->mnt_id >= DEFAULT_KSU_MNT_ID)) {\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\tgoto bypass_orig_flow;\n\t}\n\tif ((flag & CL_COPY_MNT_NS) && (old->mnt_id >= DEFAULT_KSU_MNT_ID)) {\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\tgoto bypass_orig_flow;\n\t}\n\tmnt = alloc_vfsmnt(old->mnt_devname, false, 0);\nbypass_orig_flow:\n#else\n\tmnt = alloc_vfsmnt(old->mnt_devname);\n#endif'
+          new2 = '\tstruct super_block *sb = old->mnt.mnt_sb;\n\tstruct mount *mnt;\n\tint err;\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tbool is_current_ksu_domain = susfs_is_current_ksu_domain();\n\tbool is_current_zygote_domain = susfs_is_current_zygote_domain();\n\tif (unlikely(is_current_ksu_domain)) {\n\t\tif (!(flag & CL_COPY_MNT_NS)) {\n\t\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\t\tgoto bypass_orig_flow;\n\t\t}\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, old->mnt_id);\n\t\tif (mnt) {\n\t\t\tmnt->mnt.susfs_mnt_id_backup = DEFAULT_KSU_MNT_ID;\n\t\t}\n\t\tgoto bypass_orig_flow;\n\t}\n\tif (likely(is_current_zygote_domain) && (old->mnt_id >= DEFAULT_KSU_MNT_ID)) {\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\tgoto bypass_orig_flow;\n\t}\n\tif ((flag & CL_COPY_MNT_NS) && (old->mnt_id >= DEFAULT_KSU_MNT_ID)) {\n\t\tmnt = alloc_vfsmnt(old->mnt_devname, true, 0);\n\t\tgoto bypass_orig_flow;\n\t}\n\tmnt = alloc_vfsmnt(old->mnt_devname, false, 0);\nbypass_orig_flow:\n#else\n\tmnt = alloc_vfsmnt(old->mnt_devname);\n#endif'
           assert old2 in s, "clone_mnt not matched"
           s = s.replace(old2, new2, 1)
           open("fs/namespace.c", "w").write(s)
