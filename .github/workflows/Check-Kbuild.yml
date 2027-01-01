@@ -7,12 +7,13 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Compare GET_INFO & throne_tracker in stable vs legacy-susfs
+      - name: Compare do_get_info in stable vs legacy-susfs
         run: |
           GH="github.com"
           git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-stable
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
-          echo "=== GET_INFO ==="
-          grep -rnC 12 "GET_INFO" ksu-stable/kernel/supercalls.c ksu-legacy/kernel/supercalls.c
-          echo "=== THRONE_TRACKER ==="
-          grep -rnC 6 "is_manager_apk" ksu-stable/kernel/throne_tracker.c ksu-legacy/kernel/throne_tracker.c
+          echo "=== STABLE do_get_info ==="
+          grep -rnA 28 "int do_get_info" ksu-stable/kernel/supercalls.c
+          echo "=== LEGACY do_get_info ==="
+          grep -rnA 28 "int do_get_info" ksu-legacy/kernel/supercalls.c
+
