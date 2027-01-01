@@ -7,12 +7,8 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Find Exact Check Behind Manager APK Error Message
+      - name: Print Kotlin Logic For home_failure
         run: |
           GH="github.com"
           git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-stable
-          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
-          echo "=== MANAGER APK CHECK ==="
-          grep -rnC 12 "signature not found" ksu-stable/manager/
-          echo "=== SUPERCALLS BOTTOM ==="
-          diff -u <(tail -n 90 ksu-stable/kernel/supercalls.c) <(tail -n 90 ksu-legacy/kernel/supercalls.c) || true
+          grep -rnC 15 "home_failure" ksu-stable/manager/app/src/main/java/
