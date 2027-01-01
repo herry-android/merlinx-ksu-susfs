@@ -7,8 +7,9 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Print fdinfo.c Hunk in 4.19 Patch
+      - name: Print Tail of 4.19 Patch
         run: |
           GL="gitlab.com"
           git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs419
-          grep -nC 12 "TASK_STRUCT_NON_ROOT_USER_APP_PROC" susfs419/kernel_patches/50_add_susfs_in_kernel-4.19.patch
+          tail -n 160 susfs419/kernel_patches/50_add_susfs_in_kernel-4.19.patch
+
