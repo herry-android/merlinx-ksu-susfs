@@ -7,15 +7,11 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Full End-to-End Chain Audit (Links 1 to 6)
+      - name: Check ksud.c packages.list Watcher & Makefile Hash
         run: |
           GH="github.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          echo "=== 1. throne_tracker.c ==="
-          cat KernelSU-Next/kernel/throne_tracker.c || true
-          echo "=== 2. susfs_zygote_sid USAGE ==="
-          grep -rn "susfs_zygote_sid\|susfs_set_zygote_sid" KernelSU-Next/kernel/ || true
-          echo "=== 3. supercalls.h ==="
-          cat KernelSU-Next/kernel/supercalls.h || true
-          echo "=== 4. supercalls.c (KSU_IOCTL_GET_INFO & install_fd) ==="
-          grep -rn -A 35 "KSU_IOCTL_GET_INFO\|ksu_install_fd" KernelSU-Next/kernel/supercalls.c || true
+          echo "=== Makefile Manager Hash ==="
+          grep -rn -C 5 "EXPECTED_MANAGER" KernelSU-Next/kernel/ || true
+          echo "=== ksud.c Watcher ==="
+          grep -rn -C 25 "packages.list\|ksu_ksud_init\|track_throne" KernelSU-Next/kernel/ksud.c || true
