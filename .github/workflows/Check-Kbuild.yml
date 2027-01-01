@@ -7,11 +7,8 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check setuid_hook.c & lsm_hooks.c in legacy-susfs
+      - name: Inspect susfs_def.h Macros
         run: |
-          GH="github.com"
-          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
-          echo "=== setuid_hook.c ==="
-          tail -n 95 ksu-legacy/kernel/setuid_hook.c
-          echo "=== lsm_hooks.c ==="
-          cat ksu-legacy/kernel/lsm_hooks.c
+          GL="gitlab.com"
+          git clone --depth=1 -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
+          cat susfs4ksu/kernel_patches/include/linux/susfs_def.h
