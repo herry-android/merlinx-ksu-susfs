@@ -7,11 +7,36 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Print ksud.c KERNEL_SU_RC & sys_read/sys_execve Handlers
+      - name: Dry-Run Verify ksud.c, syscall_hook_manager.c & Makefile Tag
         run: |
           GH="github.com"
-          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
-          echo "=== 1. ksud.c lines 1-115 ==="
-          sed -n '1,115p' ksu-legacy/kernel/ksud.c
-          echo "=== 2. ksud.c lines 610-735 ==="
-          sed -n '610,735p' ksu-legacy/kernel/ksud.c
+          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
+          sed -i 's/ccflags-y += -DKSU_VERSION_TAG=\\"$(KSU_VERSION_TAG)\\"/ccflags-y += -DKSU_VERSION_TAG=\\"v3.2.0-legacy-susfs-v2\\"/g' KernelSU-Next/kernel/Makefile
+          grep -n "KSU_VERSION_TAG" KernelSU-Next/kernel/Makefile
+          python3 - << 'PYEOF'
+          ksud_c = open("KernelSU-Next/kernel/ksud.c").read()
+          assert "bool ksu_execveat_hook __read_mostly = true;" in ksud_c
+          assert "#ifndef KSU_KPROBES_HOOK\n\tif (!ksu_vfs_read_hook) {" in ksud_c
+          assert "\t\treturn 0;\n\t}\n#endif\n\tstruct file *file;" in ksud_c
+          assert "static void stop_vfs_read_hook()\n{\n#ifdef KSU_KPROBES_HOOK" in ksud_c
+          assert "static void stop_execve_hook()\n{\n#ifdef KSU_KPROBES_HOOK" in ksud_c
+          assert "#else\nstatic int ksu_execve_ksud_common(" in ksud_c
+          assert "#endif /* COMPAT & 64BIT */\n\n#endif\n\nstatic void stop_vfs_read_hook()" in ksud_c
+
+          shm_c = open("KernelSU-Next/kernel/syscall_hook_manager.c").read()
+          assert '#include "sucompat.h"' in shm_c
+          assert "case __NR_execve:" in shm_c
+          old_exec_dispatch = """\t\t\t// Handle execve
+          \t\t\tif (id == __NR_execve) {
+          \t\t\t\tconst char __user **filename_user =
+          \t\t\t\t\t(const char __user **)&PT_REGS_PARM1(regs);
+          \t\t\t\tif (current->pid != 1 && is_init(get_current_cred())) {
+          \t\t\t\t\tksu_handle_init_mark_tracker(filename_user);
+          \t\t\t\t} else {
+          \t\t\t\t\tksu_handle_execve_sucompat(filename_user, NULL, NULL, NULL);
+          \t\t\t\t}
+          \t\t\t\treturn;
+          \t\t\t}"""
+          assert "\t\tif (ksu_su_compat_enabled) {\n" + old_exec_dispatch in shm_c
+          print("ALL ASSERTIONS PASSED!")
+          PYEOF
