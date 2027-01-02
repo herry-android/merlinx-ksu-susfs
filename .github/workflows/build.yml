@@ -53,6 +53,7 @@ jobs:
           sed -i 's/if (has_v1_signing)/if (false)/g' ../KernelSU-Next/kernel/apk_sign.c
           sed -i 's/KSU_NEXT_MANAGER_SIZE := 0x3e6/KSU_NEXT_MANAGER_SIZE := 0x2e8/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/KSU_NEXT_MANAGER_HASH := 79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7/KSU_NEXT_MANAGER_HASH := d1c5f6a108c60ccdc0545e859b7f1edf6703c2a7dc61abe2291e4a4c6c06a5ae/g' ../KernelSU-Next/kernel/Makefile
+          sed -i 's/kernelsu-objs += setuid_hook.o/kernelsu-objs += setuid_hook.o\nkernelsu-objs += syscall_hook_manager.o/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/ccflags-y += -DKSU_VERSION=0/ccflags-y += -DKSU_VERSION=30001/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/ccflags-y += -DKSU_VERSION_TAG=\\"v0.0.0\\"/ccflags-y += -DKSU_VERSION_TAG=\\"v3.1.0\\"/g' ../KernelSU-Next/kernel/Makefile
           
