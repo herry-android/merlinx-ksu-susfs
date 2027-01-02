@@ -56,6 +56,7 @@ jobs:
           sed -i 's/kernelsu-objs += setuid_hook.o/kernelsu-objs += setuid_hook.o\nkernelsu-objs += syscall_hook_manager.o/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/ccflags-y += -DKSU_VERSION=0/ccflags-y += -DKSU_VERSION=30001/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/ccflags-y += -DKSU_VERSION_TAG=\\"v0.0.0\\"/ccflags-y += -DKSU_VERSION_TAG=\\"v3.1.0\\"/g' ../KernelSU-Next/kernel/Makefile
+          sed -i 's/ccflags-y += -DKSU_VERSION_TAG=\\"$(KSU_VERSION_TAG)\\"/ccflags-y += -DKSU_VERSION_TAG=\\"v3.2.0-legacy-susfs-v2\\"/g' ../KernelSU-Next/kernel/Makefile
           
           python3 - << 'PYEOF'
           # 1. Enable syscall_hook_manager + ksud_init in ksu.c with CONFIG_KSU_SUSFS
@@ -144,8 +145,46 @@ jobs:
           assert old_reb in sup_c, "supercalls.c reboot_handler_pre not matched"
           sup_c = sup_c.replace(old_reb, new_reb, 1)
           open("../KernelSU-Next/kernel/supercalls.c", "w").write(sup_c)
+          
+          # 4. Wire __NR_read and __NR_execve in syscall_hook_manager.c to ksud.c so ksud + allowlist + modules start on every boot
+          ksud_c = open("../KernelSU-Next/kernel/ksud.c").read()
+          ksud_c = ksud_c.replace("bool ksu_execveat_hook __read_mostly = true;", "bool ksu_vfs_read_hook __read_mostly = true;\nbool ksu_execveat_hook __read_mostly = true;", 1)
+          ksud_c = ksud_c.replace("#ifndef KSU_KPROBES_HOOK\n\tif (!ksu_vfs_read_hook) {", "\tif (!ksu_vfs_read_hook) {", 1)
+          ksud_c = ksud_c.replace("\t\treturn 0;\n\t}\n#endif\n\tstruct file *file;", "\t\treturn 0;\n\t}\n\tstruct file *file;", 1)
+          ksud_c = ksud_c.replace("static void stop_vfs_read_hook()\n{\n#ifdef KSU_KPROBES_HOOK", "static void stop_vfs_read_hook()\n{\n\tksu_vfs_read_hook = false;\n#ifdef KSU_KPROBES_HOOK", 1)
+          ksud_c = ksud_c.replace("static void stop_execve_hook()\n{\n#ifdef KSU_KPROBES_HOOK", "static void stop_execve_hook()\n{\n\tksu_execveat_hook = false;\n#ifdef KSU_KPROBES_HOOK", 1)
+          ksud_c = ksud_c.replace("#else\nstatic int ksu_execve_ksud_common(", "static int ksu_execve_ksud_common(", 1)
+          ksud_c = ksud_c.replace("#endif /* COMPAT & 64BIT */\n\n#endif\n\nstatic void stop_vfs_read_hook()", "#endif /* COMPAT & 64BIT */\n\nstatic void stop_vfs_read_hook()", 1)
+          open("../KernelSU-Next/kernel/ksud.c", "w").write(ksud_c)
 
-          # 4. Align ioctl numbers (98, 99) and NEW_GET_ALLOW_LIST with Manager APK (stable)
+          shm_c = open("../KernelSU-Next/kernel/syscall_hook_manager.c").read()
+          shm_c = shm_c.replace('#include "sucompat.h"', '#include "sucompat.h"\n#include "ksud.h"\nextern bool ksu_vfs_read_hook;\nextern bool ksu_execveat_hook;\nextern int ksu_handle_sys_read(unsigned int fd, char __user **buf_ptr, size_t *count_ptr);\nextern int ksu_handle_execve_ksud(const char __user *filename_user, const char __user *const __user *__argv);', 1)
+          shm_c = shm_c.replace("case __NR_execve:", "case __NR_read:\n\tcase __NR_execve:", 1)
+          old_fast = "\tif (unlikely(check_syscall_fastpath(id))) {\n\t\tif (ksu_su_compat_enabled) {"
+          new_fast = """\tif (unlikely(check_syscall_fastpath(id))) {
+          \t\tif (id == __NR_read && ksu_vfs_read_hook) {
+          \t\t\tunsigned int fd = (unsigned int)PT_REGS_PARM1(regs);
+          \t\t\tchar __user **buf_ptr = (char __user **)&PT_REGS_PARM2(regs);
+          \t\t\tsize_t *count_ptr = (size_t *)&PT_REGS_PARM3(regs);
+          \t\t\tksu_handle_sys_read(fd, buf_ptr, count_ptr);
+          \t\t\treturn;
+          \t\t}
+          \t\tif (ksu_su_compat_enabled) {"""
+          assert old_fast in shm_c, "syscall_hook_manager.c fastpath not matched"
+          shm_c = shm_c.replace(old_fast, new_fast, 1)
+
+          old_exec_call = "\t\t\t\tif (current->pid != 1 && is_init(get_current_cred())) {\n\t\t\t\t\tksu_handle_init_mark_tracker(filename_user);"
+          new_exec_call = """\t\t\t\tif (ksu_execveat_hook) {
+          \t\t\t\t\tconst char __user *const __user *__argv = (const char __user *const __user *)PT_REGS_PARM2(regs);
+          \t\t\t\t\tksu_handle_execve_ksud(*filename_user, __argv);
+          \t\t\t\t}
+          \t\t\t\tif (current->pid != 1 && is_init(get_current_cred())) {
+          \t\t\t\t\tksu_handle_init_mark_tracker(filename_user);"""
+          assert old_exec_call in shm_c, "syscall_hook_manager.c execve call not matched"
+          shm_c = shm_c.replace(old_exec_call, new_exec_call, 1)
+          open("../KernelSU-Next/kernel/syscall_hook_manager.c", "w").write(shm_c)
+
+          # 5. Align ioctl numbers (98, 99) and NEW_GET_ALLOW_LIST with Manager APK (stable)
           sh_h = open("../KernelSU-Next/kernel/supercalls.h").read()
           old_al_struct = """struct ksu_get_allow_list_cmd {
           \t__u32 uids[128]; // Output: array of allowed/denied UIDs
@@ -396,24 +435,7 @@ jobs:
           . tools/ak3-core.sh;
 
           # boot install
-          split_boot;
-          
-          cat << 'KSURC' > $RAMDISK/init.ksu.rc
-          on post-fs-data
-              exec_background u:r:su:s0 root root -- /data/adb/ksud post-fs-data
-
-          on property:vold.decrypt=trigger_restart_framework
-              exec_background u:r:su:s0 root root -- /data/adb/ksud services
-
-          on nonencrypted
-              exec_background u:r:su:s0 root root -- /data/adb/ksud services
-
-          on property:sys.boot_completed=1
-              exec_background u:r:su:s0 root root -- /data/adb/ksud boot-completed
-          KSURC
-          chmod 0750 $RAMDISK/init.ksu.rc
-          grep -q "init.ksu.rc" $RAMDISK/init.rc || sed -i '1i import /init.ksu.rc' $RAMDISK/init.rc
-          
+          split_boot;          
           flash_boot;
           ## end boot install
           EOF
