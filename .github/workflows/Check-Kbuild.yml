@@ -7,33 +7,13 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Verify ksud.c & syscall_hook_manager.c Balance & Output
+      - name: Check mnt_free_id & susfs_mnt_id_backup in 4.19 Patch & v2.0.0 susfs.c
         run: |
-          GH="github.com"
-          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          python3 - << 'PYEOF'
-          ksud_c = open("KernelSU-Next/kernel/ksud.c").read()
-          ksud_c = ksud_c.replace("bool ksu_execveat_hook __read_mostly = true;", "bool ksu_vfs_read_hook __read_mostly = true;\nbool ksu_execveat_hook __read_mostly = true;", 1)
-          ksud_c = ksud_c.replace("#ifndef KSU_KPROBES_HOOK\n\tif (!ksu_vfs_read_hook) {", "\tif (!ksu_vfs_read_hook) {", 1)
-          ksud_c = ksud_c.replace("\t\treturn 0;\n\t}\n#endif\n\tstruct file *file;", "\t\treturn 0;\n\t}\n\tstruct file *file;", 1)
-          ksud_c = ksud_c.replace("static void stop_vfs_read_hook()\n{\n#ifdef KSU_KPROBES_HOOK", "static void stop_vfs_read_hook()\n{\n\tksu_vfs_read_hook = false;\n#ifdef KSU_KPROBES_HOOK", 1)
-          ksud_c = ksud_c.replace("static void stop_execve_hook()\n{\n#ifdef KSU_KPROBES_HOOK", "static void stop_execve_hook()\n{\n\tksu_execveat_hook = false;\n#ifdef KSU_KPROBES_HOOK", 1)
-          ksud_c = ksud_c.replace("#else\nstatic int ksu_execve_ksud_common(", "#endif\nstatic int ksu_execve_ksud_common(", 1)
-          ksud_c = ksud_c.replace("#endif /* COMPAT & 64BIT */\n\n#endif\n\nstatic void stop_vfs_read_hook()", "#endif /* COMPAT & 64BIT */\n\nstatic void stop_vfs_read_hook()", 1)
-          open("KernelSU-Next/kernel/ksud.c", "w").write(ksud_c)
-
-          # Check preprocessor balance in ksud.c
-          depth = 0
-          for lineno, line in enumerate(ksud_c.splitlines(), 1):
-              s = line.strip()
-              if s.startswith(("#if ", "#ifdef ", "#ifndef ")):
-                  depth += 1
-              elif s.startswith("#endif"):
-                  depth -= 1
-              assert depth >= 0, f"Negative #if depth at ksud.c:{lineno}: {s}"
-          assert depth == 0, f"Unclosed #if in ksud.c, final depth={depth}"
-          print("ksud.c preprocessor balance: OK (depth=0)")
-          PYEOF
-
-          echo "=== ksud.c lines 685-830 ==="
-          sed -n '685,830p' KernelSU-Next/kernel/ksud.c
+          GL="gitlab.com"
+          git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs419
+          git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
+          git -C susfs4ksu checkout 8a749f02
+          echo "=== 1. mnt_free_id in 4.19 patch ==="
+          grep -n -C 15 "mnt_free_id" susfs419/kernel_patches/50_add_susfs_in_kernel-4.19.patch
+          echo "=== 2. susfs_mnt_id_backup in v2.0.0 susfs.c ==="
+          grep -rn -C 12 "susfs_mnt_id_backup" susfs4ksu/kernel_patches/ || true
