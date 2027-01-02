@@ -7,11 +7,15 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check syscall_hook_manager.c & allowlist.c
+      - name: Verify TRACEPOINTS & sucompat Signatures
         run: |
           GH="github.com"
+          git clone --depth=1 -b lineage-24.0 "https://${GH}/LineageOS/android_kernel_xiaomi_mt6768.git" kernel
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          echo "=== syscall_hook_manager.c ==="
-          cat KernelSU-Next/kernel/syscall_hook_manager.c
-          echo "=== allowlist.c (save_allow_list) ==="
-          grep -rn -C 20 "allowlist" KernelSU-Next/kernel/allowlist.c | head -n 60
+          git -C KernelSU-Next fetch --tags --unshallow || true
+          echo "=== 1. TRACEPOINTS in mt6768_defconfig ==="
+          grep -rn "TRACEPOINTS\|KRETPROBES" kernel/arch/arm64/configs/vendor/mt6768_defconfig || true
+          echo "=== 2. Git tags in DXRN-MoonWake/KernelSU-Next-Legacy ==="
+          git -C KernelSU-Next tag | tail -n 10 || true
+          echo "=== 3. sucompat.h ==="
+          cat KernelSU-Next/kernel/sucompat.h
