@@ -7,12 +7,8 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check ksud.c init.rc Injection & Module Toggle Logic
+      - name: Print ksud.c vfs_read init.rc Hook
         run: |
           GH="github.com"
-          git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-stable
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
-          echo "=== 1. ksud.c init.rc injection ==="
-          grep -rn -C 20 "init.rc\|ksu_ksud_init" ksu-legacy/kernel/ksud.c || true
-          echo "=== 2. Module toggle enabled condition in Manager ==="
-          grep -rn -C 12 "enabled =" ksu-stable/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/Module.kt || true
+          sed -n '480,625p' ksu-legacy/kernel/ksud.c
