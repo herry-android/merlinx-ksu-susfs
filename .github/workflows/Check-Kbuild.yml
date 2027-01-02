@@ -7,12 +7,11 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Verify CONFIG_KPROBES & Makefile Manager Variables
+      - name: Checkout Full Repo History
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Dump Full History of Build.yml
         run: |
-          GH="github.com"
-          git clone --depth=1 -b lineage-24.0 "https://${GH}/LineageOS/android_kernel_xiaomi_mt6768.git" kernel
-          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          echo "=== 1. CONFIG_KPROBES in mt6768_defconfig & merlin.config ==="
-          grep -rn "CONFIG_KPROBES" kernel/arch/arm64/configs/vendor/mt6768_defconfig kernel/arch/arm64/configs/vendor/merlin.config || echo "NOT SET"
-          echo "=== 2. KernelSU-Next/kernel/Makefile ==="
-          cat KernelSU-Next/kernel/Makefile
+          git log -p --reverse -- .github/workflows/Build.yml
