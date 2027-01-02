@@ -144,6 +144,121 @@ jobs:
           assert old_reb in sup_c, "supercalls.c reboot_handler_pre not matched"
           sup_c = sup_c.replace(old_reb, new_reb, 1)
           open("../KernelSU-Next/kernel/supercalls.c", "w").write(sup_c)
+
+          # 4. Align ioctl numbers (98, 99) and NEW_GET_ALLOW_LIST with Manager APK (stable)
+          sh_h = open("../KernelSU-Next/kernel/supercalls.h").read()
+          old_al_struct = """struct ksu_get_allow_list_cmd {
+          \t__u32 uids[128]; // Output: array of allowed/denied UIDs
+          \t__u32 count; // Output: number of UIDs in array
+          \t__u8 allow; // Input: true for allow list, false for deny list
+          };"""
+          new_al_struct = old_al_struct + """
+
+          struct ksu_new_get_allow_list_cmd {
+          \t__u16 count;
+          \t__u16 total_count;
+          \t__u32 uids[0];
+          };"""
+          assert old_al_struct in sh_h, "supercalls.h allow_list struct not matched"
+          sh_h = sh_h.replace(old_al_struct, new_al_struct, 1)
+          sh_h = sh_h.replace("#define KSU_IOCTL_GET_ALLOW_LIST _IOC(_IOC_READ|_IOC_WRITE, 'K', 6, 0)", "#define KSU_IOCTL_GET_ALLOW_LIST _IOWR('K', 6, struct ksu_new_get_allow_list_cmd)", 1)
+          sh_h = sh_h.replace("#define KSU_IOCTL_GET_DENY_LIST _IOC(_IOC_READ|_IOC_WRITE, 'K', 7, 0)", "#define KSU_IOCTL_GET_DENY_LIST _IOWR('K', 7, struct ksu_new_get_allow_list_cmd)", 1)
+          sh_h = sh_h.replace("#define KSU_IOCTL_GET_HOOK_MODE _IOC(_IOC_READ, 'K', 19, 0)", "#define KSU_IOCTL_GET_HOOK_MODE _IOC(_IOC_READ, 'K', 98, 0)", 1)
+          sh_h = sh_h.replace("#define KSU_IOCTL_GET_VERSION_TAG _IOC(_IOC_READ, 'K', 20, 0)", "#define KSU_IOCTL_GET_VERSION_TAG _IOC(_IOC_READ, 'K', 99, 0)", 1)
+          open("../KernelSU-Next/kernel/supercalls.h", "w").write(sh_h)
+
+          sup_c = open("../KernelSU-Next/kernel/supercalls.c").read()
+          old_al_fn = """static int do_get_allow_list(void __user *arg)
+          {
+          \tstruct ksu_get_allow_list_cmd cmd;
+
+          \tif (copy_from_user(&cmd, arg, sizeof(cmd))) {
+          \t\treturn -EFAULT;
+          \t}
+
+          \tbool success = ksu_get_allow_list((int *)cmd.uids, (int *)&cmd.count, true);
+
+          \tif (!success) {
+          \t\treturn -EFAULT;
+          \t}
+
+          \tif (copy_to_user(arg, &cmd, sizeof(cmd))) {
+          \t\tpr_err("get_allow_list: copy_to_user failed\\n");
+          \t\treturn -EFAULT;
+          \t}
+
+          \treturn 0;
+          }
+
+          static int do_get_deny_list(void __user *arg)
+          {
+          \tstruct ksu_get_allow_list_cmd cmd;
+
+          \tif (copy_from_user(&cmd, arg, sizeof(cmd))) {
+          \t\treturn -EFAULT;
+          \t}
+
+          \tbool success = ksu_get_allow_list((int *)cmd.uids, (int *)&cmd.count, false);
+
+          \tif (!success) {
+          \t\treturn -EFAULT;
+          \t}
+
+          \tif (copy_to_user(arg, &cmd, sizeof(cmd))) {
+          \t\tpr_err("get_deny_list: copy_to_user failed\\n");
+          \t\treturn -EFAULT;
+          \t}
+
+          \treturn 0;
+          }"""
+          new_al_fn = """static int do_new_get_allow_list_common(void __user *arg, bool allow)
+          {
+          \tstruct ksu_new_get_allow_list_cmd cmd;
+          \tint *arr = NULL;
+          \tint err = 0;
+          \tint total = 0;
+
+          \tif (copy_from_user(&cmd, arg, sizeof(cmd)))
+          \t\treturn -EFAULT;
+
+          \tarr = kmalloc(sizeof(int) * 128, GFP_KERNEL);
+          \tif (!arr)
+          \t\treturn -ENOMEM;
+
+          \tif (!ksu_get_allow_list(arr, &total, allow)) {
+          \t\terr = -EFAULT;
+          \t\tgoto out;
+          \t}
+
+          \tcmd.total_count = total;
+          \tif (cmd.count > total)
+          \t\tcmd.count = total;
+
+          \tif (copy_to_user(arg, &cmd, sizeof(cmd))) {
+          \t\terr = -EFAULT;
+          \t\tgoto out;
+          \t}
+
+          \tif (cmd.count && copy_to_user(&((struct ksu_new_get_allow_list_cmd *)arg)->uids, arr, sizeof(int) * cmd.count))
+          \t\terr = -EFAULT;
+
+          out:
+          \tkfree(arr);
+          \treturn err;
+          }
+
+          static int do_get_allow_list(void __user *arg)
+          {
+          \treturn do_new_get_allow_list_common(arg, true);
+          }
+
+          static int do_get_deny_list(void __user *arg)
+          {
+          \treturn do_new_get_allow_list_common(arg, false);
+          }"""
+          assert old_al_fn in sup_c, "supercalls.c do_get_allow_list not matched"
+          sup_c = sup_c.replace(old_al_fn, new_al_fn, 1)
+          open("../KernelSU-Next/kernel/supercalls.c", "w").write(sup_c)
           PYEOF
           
           sed -i 's/#ifndef KSU_KPROBES_HOOK/#if 1/g' ../KernelSU-Next/kernel/lsm_hooks.c
@@ -282,6 +397,23 @@ jobs:
 
           # boot install
           split_boot;
+          
+          cat << 'KSURC' > $RAMDISK/init.ksu.rc
+          on post-fs-data
+              exec_background u:r:su:s0 root root -- /data/adb/ksud post-fs-data
+
+          on property:vold.decrypt=trigger_restart_framework
+              exec_background u:r:su:s0 root root -- /data/adb/ksud services
+
+          on nonencrypted
+              exec_background u:r:su:s0 root root -- /data/adb/ksud services
+
+          on property:sys.boot_completed=1
+              exec_background u:r:su:s0 root root -- /data/adb/ksud boot-completed
+          KSURC
+          chmod 0750 $RAMDISK/init.ksu.rc
+          grep -q "init.ksu.rc" $RAMDISK/init.rc || sed -i '1i import /init.ksu.rc' $RAMDISK/init.rc
+          
           flash_boot;
           ## end boot install
           EOF
