@@ -7,16 +7,96 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Full End-to-End Audit of susfs4ksu Module & supercalls.c
+      - name: Dry-Run Verify ksu.c, sucompat.c & supercalls.c
         run: |
           GH="github.com"
-          GL="gitlab.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
-          git -C susfs4ksu checkout 8a749f02
-          echo "=== 1. Contents of ksu_module_susfs ==="
-          find susfs4ksu/ksu_module_susfs -maxdepth 3 -ls
-          echo "=== 2. All shell scripts in ksu_module_susfs ==="
-          head -n 120 susfs4ksu/ksu_module_susfs/*.sh susfs4ksu/ksu_module_susfs/module.prop 2>/dev/null || true
-          echo "=== 3. supercalls.c SUSFS_MAGIC handler ==="
-          sed -n '770,895p' KernelSU-Next/kernel/supercalls.c
+          python3 - << 'PYEOF'
+          ksu_c = open("KernelSU-Next/kernel/ksu.c").read()
+          old_init = "#ifndef CONFIG_KSU_SUSFS\n \tksu_syscall_hook_manager_init();\n#else\n    ksu_setuid_hook_init();\n    ksu_sucompat_init();\n#endif // #ifndef CONFIG_KSU_SUSFS"
+          assert old_init in ksu_c, "ksu.c init block not matched"
+          ksu_c = ksu_c.replace('#include "throne_tracker.h"', '#include "throne_tracker.h"\n#include "syscall_hook_manager.h"', 1)
+          ksu_c = ksu_c.replace(old_init, "\tksu_syscall_hook_manager_init();", 1)
+          ksu_c = ksu_c.replace("ksu_ksud_init();", "ksu_ksud_init();\n#endif\n#if 0", 1)
+          open("KernelSU-Next/kernel/ksu.c", "w").write(ksu_c)
+
+          sc_c = open("KernelSU-Next/kernel/sucompat.c").read()
+          old_facc = "int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,\n             int *__unused_flags)\n{\n    char path[sizeof(su_path) + 1] = {0};"
+          new_facc = """int ksu_handle_execve_sucompat(const char __user **filename_user,
+          \t\t\t\tvoid *__never_use_argv, void *__never_use_envp,
+          \t\t\t\tint *__never_use_flags)
+          {
+          \tconst char su[] = SU_PATH;
+          \tconst char __user *fn;
+          \tchar path[sizeof(su) + 1];
+          \tlong ret;
+          \tunsigned long addr;
+
+          \tif (unlikely(!filename_user))
+          \t\treturn 0;
+
+          \tif (!ksu_is_allow_uid_for_current(current_uid().val))
+          \t\treturn 0;
+
+          \taddr = untagged_addr((unsigned long)*filename_user);
+          \tfn = (const char __user *)addr;
+          \tmemset(path, 0, sizeof(path));
+          \tret = strncpy_from_user_nofault(path, fn, sizeof(path));
+
+          \tif (ret < 0 && try_set_access_flag(addr)) {
+          \t\tret = strncpy_from_user_nofault(path, fn, sizeof(path));
+          \t}
+
+          \tif (ret < 0)
+          \t\treturn 0;
+
+          \tif (likely(memcmp(path, su, sizeof(su))))
+          \t\treturn 0;
+
+          \tpr_info("sys_execve su found\\n");
+          \t*filename_user = ksud_user_path();
+
+          \tescape_with_root_profile();
+
+          \treturn 0;
+          }
+
+          int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
+                       int *__unused_flags)
+          {
+              char path[sizeof(su_path) + 1] = {0};
+
+              if (!ksu_is_allow_uid_for_current(current_uid().val))
+                  return 0;"""
+          assert old_facc in sc_c, "sucompat.c faccessat block not matched"
+          sc_c = sc_c.replace(old_facc, new_facc, 1)
+
+          old_stat = "int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags)\n{\n    if (unlikely(!filename_user)) {\n        return 0;\n    }"
+          new_stat = old_stat + "\n\n    if (!ksu_is_allow_uid_for_current(current_uid().val))\n        return 0;"
+          assert old_stat in sc_c, "sucompat.c stat block not matched"
+          sc_c = sc_c.replace(old_stat, new_stat, 1)
+          open("KernelSU-Next/kernel/sucompat.c", "w").write(sc_c)
+
+          sup_c = open("KernelSU-Next/kernel/supercalls.c").read()
+          old_reb = "\t// Check if this is a request to install KSU fd\n\tif (magic1 == KSU_INSTALL_MAGIC1 && magic2 == KSU_INSTALL_MAGIC2) {"
+          new_reb = """#ifdef CONFIG_KSU_SUSFS
+          \tif (magic1 == KSU_INSTALL_MAGIC1 && magic2 == SUSFS_MAGIC) {
+          \t\tunsigned int cmd = (unsigned int)PT_REGS_PARM3(real_regs);
+          \t\tvoid __user *uarg = (void __user *)PT_REGS_SYSCALL_PARM4(real_regs);
+          \t\tksu_handle_sys_reboot(magic1, magic2, cmd, &uarg);
+          \t\treturn 0;
+          \t}
+          #endif
+          \t// Check if this is a request to install KSU fd
+          \tif (magic1 == KSU_INSTALL_MAGIC1 && magic2 == KSU_INSTALL_MAGIC2) {"""
+          assert old_reb in sup_c, "supercalls.c reboot_handler_pre not matched"
+          sup_c = sup_c.replace(old_reb, new_reb, 1)
+          open("KernelSU-Next/kernel/supercalls.c", "w").write(sup_c)
+          PYEOF
+
+          echo "=== 1. VERIFIED ksu.c (lines 1-95) ==="
+          sed -n '1,95p' KernelSU-Next/kernel/ksu.c
+          echo "=== 2. VERIFIED sucompat.c (lines 285-395) ==="
+          sed -n '285,395p' KernelSU-Next/kernel/sucompat.c
+          echo "=== 3. VERIFIED supercalls.c (lines 735-780) ==="
+          sed -n '735,780p' KernelSU-Next/kernel/supercalls.c
