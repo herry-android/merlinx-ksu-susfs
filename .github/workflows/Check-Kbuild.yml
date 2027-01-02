@@ -7,8 +7,11 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Print ksud.c kprobe Definitions (lines 730-845)
+      - name: Print ksud.c KERNEL_SU_RC & sys_read/sys_execve Handlers
         run: |
           GH="github.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
-          sed -n '730,845p' ksu-legacy/kernel/ksud.c
+          echo "=== 1. ksud.c lines 1-115 ==="
+          sed -n '1,115p' ksu-legacy/kernel/ksud.c
+          echo "=== 2. ksud.c lines 610-735 ==="
+          sed -n '610,735p' ksu-legacy/kernel/ksud.c
