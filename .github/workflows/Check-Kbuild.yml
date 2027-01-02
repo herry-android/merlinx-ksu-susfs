@@ -12,6 +12,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Dump Full History of Build.yml
+      - name: Dump Full History of All Workflows
         run: |
-          git log -p --reverse -- .github/workflows/Build.yml
+          git log -p --reverse -- .github/workflows/
