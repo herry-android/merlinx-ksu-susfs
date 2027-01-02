@@ -7,11 +7,11 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check Makefile & syscall_hook_manager.c Guards
+      - name: Verify All Symbols Called by syscall_hook_manager.c Exist
         run: |
           GH="github.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          echo "=== Makefile syscall_hook_manager ==="
-          grep -rn -C 5 "syscall_hook_manager" KernelSU-Next/kernel/ || true
-          echo "=== syscall_hook_manager.c top 25 lines ==="
-          head -n 25 KernelSU-Next/kernel/syscall_hook_manager.c
+          echo "=== 1. Check is_zygote & is_task_ksu_domain definitions ==="
+          grep -rn "is_zygote\|is_task_ksu_domain" KernelSU-Next/kernel/ || true
+          echo "=== 2. Check all external functions called in syscall_hook_manager.c ==="
+          grep -rn "ksu_" KernelSU-Next/kernel/syscall_hook_manager.c
