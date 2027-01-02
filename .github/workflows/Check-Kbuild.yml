@@ -7,8 +7,8 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Print ksud.c vfs_read init.rc Hook
+      - name: Print ksud.c kprobe Definitions (lines 730-845)
         run: |
           GH="github.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
-          sed -n '480,625p' ksu-legacy/kernel/ksud.c
+          sed -n '730,845p' ksu-legacy/kernel/ksud.c
