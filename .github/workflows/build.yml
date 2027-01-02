@@ -153,8 +153,9 @@ jobs:
           ksud_c = ksud_c.replace("\t\treturn 0;\n\t}\n#endif\n\tstruct file *file;", "\t\treturn 0;\n\t}\n\tstruct file *file;", 1)
           ksud_c = ksud_c.replace("static void stop_vfs_read_hook()\n{\n#ifdef KSU_KPROBES_HOOK", "static void stop_vfs_read_hook()\n{\n\tksu_vfs_read_hook = false;\n#ifdef KSU_KPROBES_HOOK", 1)
           ksud_c = ksud_c.replace("static void stop_execve_hook()\n{\n#ifdef KSU_KPROBES_HOOK", "static void stop_execve_hook()\n{\n\tksu_execveat_hook = false;\n#ifdef KSU_KPROBES_HOOK", 1)
-          ksud_c = ksud_c.replace("#else\nstatic int ksu_execve_ksud_common(", "static int ksu_execve_ksud_common(", 1)
-          ksud_c = ksud_c.replace("#endif /* COMPAT & 64BIT */\n\n#endif\n\nstatic void stop_vfs_read_hook()", "#endif /* COMPAT & 64BIT */\n\nstatic void stop_vfs_read_hook()", 1)
+          # ksud_c = ksud_c.replace("#else\nstatic int ksu_execve_ksud_common(", "static int ksu_execve_ksud_common(", 1)
+          # ksud_c = ksud_c.replace("#endif /* COMPAT & 64BIT */\n\n#endif\n\nstatic void stop_vfs_read_hook()", "#endif /* COMPAT & 64BIT */\n\nstatic void stop_vfs_read_hook()", 1)
+          ksud_c = ksud_c.replace("#else\nstatic int ksu_execve_ksud_common(", "#endif\nstatic int ksu_execve_ksud_common(", 1)
           open("../KernelSU-Next/kernel/ksud.c", "w").write(ksud_c)
 
           shm_c = open("../KernelSU-Next/kernel/syscall_hook_manager.c").read()
