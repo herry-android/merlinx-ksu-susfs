@@ -7,13 +7,16 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check mnt_free_id & susfs_mnt_id_backup in 4.19 Patch & v2.0.0 susfs.c
+      - name: Verify mnt_free_id in Patched fs/namespace.c
         run: |
+          GH="github.com"
           GL="gitlab.com"
+          git clone --depth=1 -b lineage-24.0 "https://${GH}/LineageOS/android_kernel_xiaomi_mt6768.git" kernel
           git clone --depth=1 -b kernel-4.19 "https://${GL}/simonpunk/susfs4ksu.git" susfs419
-          git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
-          git -C susfs4ksu checkout 8a749f02
-          echo "=== 1. mnt_free_id in 4.19 patch ==="
-          grep -n -C 15 "mnt_free_id" susfs419/kernel_patches/50_add_susfs_in_kernel-4.19.patch
-          echo "=== 2. susfs_mnt_id_backup in v2.0.0 susfs.c ==="
-          grep -rn -C 12 "susfs_mnt_id_backup" susfs4ksu/kernel_patches/ || true
+          cd kernel
+          cp ../susfs419/kernel_patches/50_add_susfs_in_kernel-4.19.patch ../susfs_419_v200.patch
+          sed -i 's/DEFAULT_SUS_MNT_ID/DEFAULT_KSU_MNT_ID/g' ../susfs_419_v200.patch
+          sed -i 's/DEFAULT_KSU_MNT_ID_FOR_KSU_PROC_UNSHARE/DEFAULT_KSU_MNT_ID/g' ../susfs_419_v200.patch
+          sed -i 's/DEFAULT_SUS_MNT_GROUP_ID/DEFAULT_KSU_MNT_GROUP_ID/g' ../susfs_419_v200.patch
+          patch -p1 --fuzz=3 < ../susfs_419_v200.patch || true
+          grep -n -A 25 "static void mnt_free_id" fs/namespace.c
