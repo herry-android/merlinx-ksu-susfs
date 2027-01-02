@@ -7,11 +7,8 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Verify Remaining Lines of sucompat.c & Headers
+      - name: Verify allowlist.h Function Names
         run: |
           GH="github.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          echo "=== sucompat.c lines 340-415 ==="
-          sed -n '340,415p' KernelSU-Next/kernel/sucompat.c
-          echo "=== syscall_hook_manager.h ==="
-          cat KernelSU-Next/kernel/syscall_hook_manager.h
+          cat KernelSU-Next/kernel/allowlist.h
