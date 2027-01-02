@@ -61,7 +61,8 @@ jobs:
           ksu_c = open("../KernelSU-Next/kernel/ksu.c").read()
           old_init = "#ifndef CONFIG_KSU_SUSFS\n \tksu_syscall_hook_manager_init();\n#else\n    ksu_setuid_hook_init();\n    ksu_sucompat_init();\n#endif // #ifndef CONFIG_KSU_SUSFS"
           assert old_init in ksu_c, "ksu.c init block not matched"
-          ksu_c = ksu_c.replace(old_init, "\tksu_syscall_hook_manager_init();", 1)
+          # ksu_c = ksu_c.replace(old_init, "\tksu_syscall_hook_manager_init();", 1)
+          ksu_c = ksu_c.replace(old_init, '#include "syscall_hook_manager.h"\n\tksu_syscall_hook_manager_init();', 1)       
           ksu_c = ksu_c.replace("ksu_ksud_init();", "ksu_ksud_init();\n#endif\n#if 0", 1)
           open("../KernelSU-Next/kernel/ksu.c", "w").write(ksu_c)
 
