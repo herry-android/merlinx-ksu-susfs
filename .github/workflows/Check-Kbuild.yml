@@ -7,18 +7,11 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout Full Repo History
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Save Full History of All Workflows
+      - name: Inspect sucompat.c & feature.c in legacy-susfs
         run: |
-          git log -p --reverse -- .github/workflows/ > workflow-history.txt
-          ls -lh workflow-history.txt
-
-      - name: Upload History File
-        uses: actions/upload-artifact@v4
-        with:
-          name: workflow-history
-          path: workflow-history.txt
+          GH="github.com"
+          git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
+          echo "=== sucompat.c ==="
+          cat KernelSU-Next/kernel/sucompat.c
+          echo "=== feature.c ==="
+          cat KernelSU-Next/kernel/feature.c
