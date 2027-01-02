@@ -12,6 +12,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Dump Full History of All Workflows
+      - name: Save Full History of All Workflows
         run: |
-          git log -p --reverse -- .github/workflows/
+          git log -p --reverse -- .github/workflows/ > workflow-history.txt
+          ls -lh workflow-history.txt
+
+      - name: Upload History File
+        uses: actions/upload-artifact@v4
+        with:
+          name: workflow-history
+          path: workflow-history.txt
