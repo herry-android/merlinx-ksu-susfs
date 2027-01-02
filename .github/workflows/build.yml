@@ -130,6 +130,7 @@ jobs:
           sup_c = open("../KernelSU-Next/kernel/supercalls.c").read()
           old_reb = "\t// Check if this is a request to install KSU fd\n\tif (magic1 == KSU_INSTALL_MAGIC1 && magic2 == KSU_INSTALL_MAGIC2) {"
           new_reb = """#ifdef CONFIG_KSU_SUSFS
+          \textern int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user **arg);
           \tif (magic1 == KSU_INSTALL_MAGIC1 && magic2 == SUSFS_MAGIC) {
           \t\tunsigned int cmd = (unsigned int)PT_REGS_PARM3(real_regs);
           \t\tvoid __user *uarg = (void __user *)PT_REGS_SYSCALL_PARM4(real_regs);
