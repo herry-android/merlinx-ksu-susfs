@@ -7,8 +7,11 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Verify allowlist.h Function Names
+      - name: Check Makefile & syscall_hook_manager.c Guards
         run: |
           GH="github.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          cat KernelSU-Next/kernel/allowlist.h
+          echo "=== Makefile syscall_hook_manager ==="
+          grep -rn -C 5 "syscall_hook_manager" KernelSU-Next/kernel/ || true
+          echo "=== syscall_hook_manager.c top 25 lines ==="
+          head -n 25 KernelSU-Next/kernel/syscall_hook_manager.c
