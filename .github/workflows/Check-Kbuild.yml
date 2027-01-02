@@ -7,15 +7,16 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Verify TRACEPOINTS & sucompat Signatures
+      - name: Full End-to-End Audit of susfs4ksu Module & supercalls.c
         run: |
           GH="github.com"
-          git clone --depth=1 -b lineage-24.0 "https://${GH}/LineageOS/android_kernel_xiaomi_mt6768.git" kernel
+          GL="gitlab.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          git -C KernelSU-Next fetch --tags --unshallow || true
-          echo "=== 1. TRACEPOINTS in mt6768_defconfig ==="
-          grep -rn "TRACEPOINTS\|KRETPROBES" kernel/arch/arm64/configs/vendor/mt6768_defconfig || true
-          echo "=== 2. Git tags in DXRN-MoonWake/KernelSU-Next-Legacy ==="
-          git -C KernelSU-Next tag | tail -n 10 || true
-          echo "=== 3. sucompat.h ==="
-          cat KernelSU-Next/kernel/sucompat.h
+          git clone -b gki-android12-5.10 "https://${GL}/simonpunk/susfs4ksu.git" susfs4ksu
+          git -C susfs4ksu checkout 8a749f02
+          echo "=== 1. Contents of ksu_module_susfs ==="
+          find susfs4ksu/ksu_module_susfs -maxdepth 3 -ls
+          echo "=== 2. All shell scripts in ksu_module_susfs ==="
+          head -n 120 susfs4ksu/ksu_module_susfs/*.sh susfs4ksu/ksu_module_susfs/module.prop 2>/dev/null || true
+          echo "=== 3. supercalls.c SUSFS_MAGIC handler ==="
+          sed -n '770,895p' KernelSU-Next/kernel/supercalls.c
