@@ -50,6 +50,8 @@ jobs:
           sed -i 's/mm->mmap_sem/mm->mmap_lock/g' ../KernelSU-Next/kernel/util.c
           sed -i 's/if (v3_signing_exist || v3_1_signing_exist)/if (false)/g' ../KernelSU-Next/kernel/apk_sign.c
           sed -i 's/if (has_v1_signing)/if (false)/g' ../KernelSU-Next/kernel/apk_sign.c
+          sed -i 's/KSU_NEXT_MANAGER_SIZE := 0x3e6/KSU_NEXT_MANAGER_SIZE := 0x103/g' ../KernelSU-Next/kernel/Makefile
+          sed -i 's/KSU_NEXT_MANAGER_HASH := 79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7/KSU_NEXT_MANAGER_HASH := 294df0e0d5edbc8f375df33f36b072326f5d289fbe0508250121970837bbbd9e/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/ccflags-y += -DKSU_VERSION=0/ccflags-y += -DKSU_VERSION=30001/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/ccflags-y += -DKSU_VERSION_TAG=\\"v0.0.0\\"/ccflags-y += -DKSU_VERSION_TAG=\\"v3.1.0\\"/g' ../KernelSU-Next/kernel/Makefile
           sed -i 's/ksu_ksud_init();/ksu_ksud_init();\n#endif\n#if 0/g' ../KernelSU-Next/kernel/ksu.c
