@@ -7,11 +7,11 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Inspect sucompat.c & feature.c in legacy-susfs
+      - name: Check syscall_hook_manager.c & allowlist.c
         run: |
           GH="github.com"
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" KernelSU-Next
-          echo "=== sucompat.c ==="
-          cat KernelSU-Next/kernel/sucompat.c
-          echo "=== feature.c ==="
-          cat KernelSU-Next/kernel/feature.c
+          echo "=== syscall_hook_manager.c ==="
+          cat KernelSU-Next/kernel/syscall_hook_manager.c
+          echo "=== allowlist.c (save_allow_list) ==="
+          grep -rn -C 20 "allowlist" KernelSU-Next/kernel/allowlist.c | head -n 60
