@@ -7,14 +7,12 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Print Exact init.ksu.rc & Diff supercalls.h (stable vs legacy-susfs)
+      - name: Print do_get_allow_list & init.ksu.rc Lines
         run: |
           GH="github.com"
           git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-stable
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
-          echo "=== 1. boot_patch.rs lines 161-320 (init.ksu.rc) ==="
-          sed -n '161,320p' ksu-stable/userspace/ksud/src/boot_patch.rs
-          echo "=== 2. DIFF supercalls.h (stable vs legacy-susfs) ==="
-          diff -u ksu-stable/kernel/supercalls.h ksu-legacy/kernel/supercalls.h || true
-          echo "=== 3. Manager JNI cpp ==="
-          cat ksu-stable/manager/app/src/main/cpp/* || true
+          echo "=== 1. boot_patch.rs lines 321-460 ==="
+          sed -n '321,460p' ksu-stable/userspace/ksud/src/boot_patch.rs
+          echo "=== 2. ksu-stable vs ksu-legacy do_get_allow_list ==="
+          grep -rn -A 45 "do_get_allow_list\|do_new_get_allow_list" ksu-stable/kernel/supercalls.c ksu-legacy/kernel/supercalls.c || true
