@@ -7,14 +7,14 @@ jobs:
   check:
     runs-on: ubuntu-22.04
     steps:
-      - name: Check init.ksu.rc, Superuser Counter, Hook Mode & Version Tag
+      - name: Print Exact init.ksu.rc, Hook Mode, Version Tag & Superuser Counter
         run: |
           GH="github.com"
           git clone --depth=1 -b stable "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-stable
           git clone --depth=1 -b legacy-susfs "https://${GH}/DXRN-MoonWake/KernelSU-Next-Legacy.git" ksu-legacy
-          echo "=== 1. ksud init.rc rules ==="
-          grep -rn -C 15 "post-fs-data" ksu-stable/userspace/ksud/src/ || true
-          echo "=== 2. Manager UI Version, Hook Mode & Superuser Counter ==="
-          grep -rn -C 12 "getHookMode\|getVersionTag\|superuserCount\|getAllowList" ksu-stable/manager/app/src/main/java/ || true
-          echo "=== 3. Kernel do_get_hook_mode & do_get_version_tag ==="
-          grep -rn -A 25 "do_get_hook_mode\|do_get_version_tag" ksu-legacy/kernel/supercalls.c || true
+          echo "=== 1. boot_patch.rs init.ksu.rc ==="
+          sed -n '1,160p' ksu-stable/userspace/ksud/src/boot_patch.rs
+          echo "=== 2. supercalls.c do_get_hook_mode & do_get_version_tag ==="
+          grep -rn -A 35 "do_get_hook_mode\|do_get_version_tag" ksu-legacy/kernel/supercalls.c || true
+          echo "=== 3. Superuser counter in Home.kt ==="
+          grep -rn -C 12 "superuser" ksu-stable/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/Home.kt || true
